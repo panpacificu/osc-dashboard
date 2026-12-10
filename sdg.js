@@ -96,7 +96,7 @@
       const rid=str(row['Tracking Number']);
       const ids=parseSdgs(row.SDG);
       const tags=ids.map(id=>`<span class="sdg-result-badge${selected.has(id)?' selected':''}">${id}</span>`).join('') || '<span class="no-sdg">Not tagged</span>';
-      const href=`index.html?tracking=${encodeURIComponent(rid)}`;
+      const href=`project.html?row=${encodeURIComponent(row.rowNumber)}&rid=${encodeURIComponent(rid)}`;
       return `<article class="sdg-result-item"><div class="sdg-result-main"><span class="sdg-result-rid">${esc(rid||'—')}</span><h3>${esc(titleOf(row))}</h3></div>
         <div class="sdg-result-goals" aria-label="Sustainable Development Goals">${tags}</div><a class="sdg-open-request" href="${href}" title="Open ${esc(rid)}" aria-label="Open ${esc(rid)} in request dashboard">↗</a></article>`;
     }).join('') : '<p class="sdg-no-results">No matching requests. Try a different SDG combination.</p>';

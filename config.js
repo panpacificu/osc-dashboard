@@ -6,11 +6,13 @@
 window.OSC_DASHBOARD_CONFIG = {
   API_URL: 'https://script.google.com/macros/s/AKfycbx95aSPGw_UHjT6zgXaJ515rG4Su4l4gjAuZl0qkf3keOBop7AmRdTtcphkbjMpVa2iiA/exec',
 
-  APP_VERSION: 'v1.6.4',
+  APP_VERSION: 'v1.7.0',
 
-  LAST_UPDATED: 'November 6, 2026 — Up to 17 SDGs and Select All',
+  LAST_UPDATED: 'December 10, 2026 — Project workspace, faster queue and report builder',
 
   CHANGELOG: [
+    {version:'v1.7.0',date:'December 10, 2026',title:'OSC Workspace Overhaul',changes:['Priority-first dashboard with paginated request list.','Full-page project details and editable submitted fields.','First assigned, received, completed and updated timestamps captured on transition.','Separate report builder with PDF print and CSV export.','Secondary tools accessible through floating workspace menu.']},
+    {version:'v1.6.4.2',date:'November 17, 2026',title:'Live 17-SDG Save Compatibility Check',changes:['Tagging Desk confirms the active Apps Script deployment supports 17 SDGs before saving more than five.','Displays a clear backend update warning when the active deployment is old.','Verifies all selected SDGs were written across columns E–I and O.','Keeps the persistent queue, Facebook preview, titles, Core Values, and database intact.']},
     {version:'v1.6.4',date:'November 6, 2026',title:'All 17 SDGs and Multi-Selection',changes:['Tagging Desk supports any combination of 1–17 SDGs, with Select All and Clear actions.','Additional selections beyond five are saved in column O without shifting Core Value columns or the queue.','Post Database includes additional SDGs.','Includes a safe one-time formula upgrade for the SDG Summary tab.']},
     {version:'v1.6.3.1',date:'November 5, 2026',title:'Tagging Desk Button Hotfix',changes:['Fixed Previous and Move to End becoming disabled after saving or deferring a post.','Restored navigation immediately after the automatic queue refresh completes.','No backend or Google Sheet change required.']},
     {version:'v1.6.3',date:'November 5, 2026',title:'Persistent Tagging Queue & Facebook Post Database',changes:['Replaced temporary Skip with persistent Move to End for untagged posts.','Auto-refreshes the tagging queue after saving and moving items.','Added read-only searchable Facebook Post Database with embeds, dates, SDGs, and Core Values.','Paused the old request-based Intern Post Desk navigation.']},

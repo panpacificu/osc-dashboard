@@ -1,4 +1,4 @@
-/* OSC Published Post SDG Tagging Desk v1.6.4.
+/* OSC Published Post SDG Tagging Desk v1.6.4.2.
  * Public Facebook embeds are best-effort; title/SDG/core-value changes are saved to the existing monitoring Sheet.
  */
 (()=>{'use strict';
@@ -36,6 +36,7 @@ const ICONS={
 };
 function goalIcon(n){return `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICONS[n]||''}</svg>`;}
 let pin='',queue=[],index=0,busy=false,toastTimer=null;
+let maxServerSdgs=5,serverVersion='older/unverified backend';
 const drafts=new Map();
 function keyFor(row){return String(row.rowNumber)+'|'+row.url;}
 function choicesFor(row){
@@ -68,8 +69,24 @@ function toast(text,type='ok'){
 async function loadQueue(){
  const result=await api('getMonitoringTagQueue');
  if(!result.success)throw new Error(result.message||'Unable to load posts.');
+ // An older deployed backend returns no maxSdgs field; assume its 5-goal limit.
+ // Server-side acceptance is authoritative, not the number printed in the footer.
+ maxServerSdgs=Number(result.maxSdgs)===17?17:5;
+ serverVersion=result.apiVersion||'older/unverified backend';
  queue=Array.isArray(result.pending)?result.pending:[];
  index=0;render();
+ showBackendSupport();
+}
+function showBackendSupport(){
+ const el=$('backendSupport');if(!el)return;
+ el.hidden=false;
+ if(maxServerSdgs===17){
+   el.className='message ok';
+   el.textContent='✓ Connected to '+serverVersion+' · Up to 17 SDGs supported · Extra SDGs saved in column O.';
+ }else{
+   el.className='message error';
+   el.textContent='⚠️ The live Apps Script has not confirmed support for 17 SDGs. It may still be an older five-SDG deployment. An administrator must update the EXISTING Dashboard web app deployment to the v1.6.4.2 code. Until then, saving more than five SDGs is disabled to protect your work.';
+ }
 }
 function safePostUrl(input){
  try{const u=new URL(input);if(u.protocol!=='https:' || !(/(^|\.)facebook\.com$/.test(u.hostname)||u.hostname==='fb.watch'))return '';return u.href;}
@@ -122,12 +139,12 @@ function syncControls(){
  const choice=choicesFor(row),el=$('postCard');
  el.querySelectorAll('[data-goal]').forEach(b=>b.setAttribute('aria-pressed',String(choice.sdgs.includes(Number(b.dataset.goal)))));
  el.querySelectorAll('[data-core]').forEach(b=>b.setAttribute('aria-pressed',String(choice.core.includes(b.dataset.core))));
- const valid=choice.sdgs.length>0&&choice.core.length>0&&trim(choice.title).length>0;
+ const valid=choice.sdgs.length>0&&choice.sdgs.length<=maxServerSdgs&&choice.core.length>0&&trim(choice.title).length>0;
  const count=el.querySelector('#goalCounter'),cCount=el.querySelector('#coreCounter'),hint=el.querySelector('#selectionHint'),save=el.querySelector('[data-action="save"]');
  if(count)count.textContent=choice.sdgs.length+'/17 selected';
  const allBtn=el.querySelector('[data-action="all-sdgs"]');if(allBtn){allBtn.setAttribute('aria-pressed',String(choice.sdgs.length===17));allBtn.textContent=choice.sdgs.length===17?'✓ All 17 selected · Deselect all':'✓ Select all 17 SDGs';}
  if(cCount)cCount.textContent=choice.core.length+'/4 selected';
- if(hint)hint.textContent=!choice.sdgs.length?'Choose at least one SDG.':!choice.core.length?'Choose at least one Core Value.':!trim(choice.title)?'Enter a post title.':'Ready to save your selections.';
+ if(hint)hint.textContent=!choice.sdgs.length?'Choose at least one SDG.':choice.sdgs.length>maxServerSdgs?'Your active Apps Script is limited to '+maxServerSdgs+' SDGs. Ask an administrator to deploy v1.6.4.2, then reload.':!choice.core.length?'Choose at least one Core Value.':!trim(choice.title)?'Enter a post title.':'Ready to save your selections.';
  if(save){save.disabled=!valid||busy;save.textContent=busy?'Saving to Sheet…':'Save changes & next →';}
 }
 function renderCard(){
@@ -162,10 +179,17 @@ async function saveCurrent(){
  if(!title){message('Add a post title before saving.','error');return;}
  if(!choice.sdgs.length){message('Select at least one SDG.','error');return;}
  if(!choice.core.length){message('Select at least one Core Value.','error');return;}
+ if(choice.sdgs.length>maxServerSdgs){
+   message('The active Apps Script only confirms '+maxServerSdgs+' SDGs. Deploy the updated Dashboard.gs and refresh the page before saving.','error');return;
+ }
  busy=true;message('Saving changes to the Monitoring Sheet…');syncControls();
  try{
   const result=await api('saveMonitoringTags',{rowNumber:String(row.rowNumber),url:row.url,title,sdgs:choice.sdgs.join(','),coreValues:choice.core.join(',')});
   if(!result.success)throw new Error(result.message||'Save failed.');
+  // Only a v1.6.4.2 backend can confirm that more than five goals were saved.
+  if(choice.sdgs.length>5 && Number(result.savedSdgCount)!==choice.sdgs.length){
+    throw new Error('Save verification failed: the live backend did not confirm all '+choice.sdgs.length+' SDGs. Check column O in the Monitoring Sheet and the deployed Apps Script version.');
+  }
   drafts.delete(keyFor(row));
   // Refresh from Google Sheets immediately so saved/deferred state is accurate.
   try { await loadQueue(); }

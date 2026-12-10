@@ -7,8 +7,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="post-monitoring.css">
-  <link rel="stylesheet" href="post-sdg-desk.css">
+  <link rel="stylesheet" href="post-monitoring.css?v=1.7.0">
+  <link rel="stylesheet" href="post-sdg-desk.css?v=1.7.0">
 </head>
 <body>
   <div class="layout">
@@ -35,6 +35,7 @@
         <div><p class="kicker">PUBLISHED POSTS</p><h2>Tag what's published.</h2><p class="sub">Pick SDGs and Core Values; update the title if needed. Saved posts leave the queue. Moved posts stay at the back after refresh.</p></div>
         <div class="desk-status"><span id="pendingCount" class="pill">0 pending</span><button class="secondary" id="refreshBtn" type="button">Refresh</button><div class="desk-tabs"><button id="cardMode" class="active" type="button" aria-pressed="true">Cards</button><button id="tableMode" type="button" aria-pressed="false">Table</button></div></div>
       </div>
+      <p class="message backend-info" id="backendSupport" role="status" aria-live="polite" hidden></p>
       <p class="message desk-feedback" id="status" role="status" aria-live="polite"></p>
       <section id="cardArea">
         <article id="postCard" class="desk-card" tabindex="0" aria-label="Current Facebook post and tagging controls"></article>
@@ -46,9 +47,9 @@
         <div class="table-scroll"><table><thead><tr><th>Date</th><th>Post title</th><th>Facebook link</th><th></th></tr></thead><tbody id="tableBody"></tbody></table></div>
       </section>
     </section>
-    <footer><span>Office of Strategic Communications · Panpacific University</span><span>SDG Desk v1.6.4</span></footer>
+    <footer><span>Office of Strategic Communications · Panpacific University</span><span>SDG Desk v1.7.0</span></footer>
   </div>
   <div id="saveToast" class="save-toast" role="status" aria-live="polite" hidden></div>
-  <script src="config.js"></script><script src="post-sdg-desk.js"></script>
+  <script src="config.js?v=1.7.0"></script><script src="post-sdg-desk.js?v=1.7.0"></script>
 </body>
 </html>

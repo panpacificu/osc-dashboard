@@ -1,0 +1,36 @@
+v1.7.0 — MAJOR OVERHAUL | December 10, 2026
+
+PERFORMANCE
+• Compact, paginated, priority-first Request Dashboard (new getRequestOverview endpoint).
+• Project details fetched independently (getRequestDetail) rather than loading the full Sheet into a modal.
+• Dedicated on-demand, paginated reporting endpoint with short-lived per-page cache (getReportData).
+• No external fonts or charts required for the newly built Dashboard, Project and Report pages.
+
+REQUESTS
+• Improved actionable inbox, counts, table search, staff/status filters, due-date visibility, mobile request cards.
+• Project page with grouped requester, activity, event, creative, management and audit information.
+• Editable request fields; generated tracking ID and audit timestamps remain protected.
+• First Assigned At, Received At, Completed At, Last Updated At added non-destructively; no historical timestamp guessing.
+• Request ID validation before edits/completion/archive actions.
+
+REPORTS
+• New on-screen report generation with period, office, staff, status and type filters.
+• Average submit→receipt, assignment, processing, completion, event day span, event hours (when available), on-time completion.
+• Status/staff/office/type/output/SDG/Core Value/monthly breakdowns; missing-data/sample-size explanations.
+• Browser Export PDF (print/save as PDF) and detailed CSV download.
+• Project page supports Print / PDF directly.
+
+NAVIGATION
+• Only Requests and Statistics as main navigation tabs.
+• Floating Other tools popover for SDG Explorer, SDG Tagging Desk, Monthly CSV Import and Post Database.
+• Intern Tagging Desk and Post Database remain separate, with no added links to management tools.
+
+PRESERVED
+• Request Form and Tracker backends are unchanged.
+• Existing email/webhook flows, archive, form availability, 17-SDG tagging, queues and monitoring Sheet integrations are retained.
+
+KNOWN LIMITATIONS
+• The active dashboard deployment must be updated manually; package is not deployed.
+• Historical timestamp-based averages have smaller sample sizes.
+• PDF uses browser Print → Save as PDF; no automated background PDF delivery.
+• Admin access still needs authenticated, server-enforced permissions. Public GitHub Pages links alone are not an access control system.

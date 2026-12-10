@@ -2,7 +2,7 @@
  * OSC REQUEST MANAGEMENT DASHBOARD API
  * Backend: Google Apps Script
  * Frontend: GitHub Pages
- * Version: 1.6.4
+ * Version: 1.7.0
  ****************************************************/
 
 const CONFIG = {
@@ -97,6 +97,22 @@ function doGet(e) {
     let result;
 
     switch (action) {
+      case 'getRequestOverview':
+        result = getRequestOverview_(params);
+        break;
+
+      case 'getRequestDetail':
+        result = getRequestDetail_(params);
+        break;
+
+      case 'getReportData':
+        result = getReportData_(params);
+        break;
+
+      case 'getSystemCapabilities':
+        result = {success:true,version:'1.7.0',requestOverview:true,projectPage:true,lifecycleTracking:true,reportData:true};
+        break;
+
       case 'getRequests':
         result = getRequests_();
         break;
@@ -110,7 +126,7 @@ function doGet(e) {
         break;
 
       case 'markCompleted':
-        result = markRequestCompleted_(params.rowNumber);
+        result = markRequestCompleted_(params.rowNumber, params.rid);
         break;
 
       case 'addFacebookPostLinks':
@@ -146,11 +162,11 @@ function doGet(e) {
         break;
 
       case 'archiveRequest':
-        result = setRequestArchived_(params.rowNumber, true);
+        result = setRequestArchived_(params.rowNumber, true, params.rid);
         break;
 
       case 'unarchiveRequest':
-        result = setRequestArchived_(params.rowNumber, false);
+        result = setRequestArchived_(params.rowNumber, false, params.rid);
         break;
 
       case 'assignRequest':
@@ -199,7 +215,7 @@ function doPost(e) {
         break;
 
       case 'markCompleted':
-        result = markRequestCompleted_(body.rowNumber);
+        result = markRequestCompleted_(body.rowNumber, body.rid);
         break;
 
       case 'addFacebookPostLinks':
@@ -223,11 +239,11 @@ function doPost(e) {
         break;
 
       case 'archiveRequest':
-        result = setRequestArchived_(body.rowNumber, true);
+        result = setRequestArchived_(body.rowNumber, true, body.rid);
         break;
 
       case 'unarchiveRequest':
-        result = setRequestArchived_(body.rowNumber, false);
+        result = setRequestArchived_(body.rowNumber, false, body.rid);
         break;
 
       case 'setFormStatus':
@@ -258,6 +274,197 @@ function doPost(e) {
 /****************************************************
  * REQUEST DATA
  ****************************************************/
+
+// v1.7.0: duration tracking. Only new transitions are stamped; no fabricated history.
+const OSC_AUDIT_HEADERS_ = ['First Assigned At','Received At','Completed At','Last Updated At'];
+function ensureLifecycleColumns_(sheet) {
+  const headers=getHeaders_(sheet);
+  let next=sheet.getLastColumn();
+  OSC_AUDIT_HEADERS_.forEach(function(key){
+    if (headers.indexOf(key)<0) {
+      sheet.getRange(1,++next).setValue(key);
+      headers.push(key);
+    }
+  });
+}
+
+/** Run once from Apps Script editor after backing up the Requests Sheet. */
+function setupOverhaulColumns() {
+  const sheet=getSheet_();
+  ensureArchiveColumn_(sheet);
+  ensureLifecycleColumns_(sheet);
+  return {success:true,message:'Audit columns verified. Existing timestamps were not backfilled.',headers:OSC_AUDIT_HEADERS_};
+}
+
+function oscRequestRecord_(row,headers,rowNumber) {
+  const obj={rowNumber:rowNumber};
+  const wanted=['Timestamp','Tracking Number','Purpose','Activity Proposal Title',
+    'Request','Request Type','Office','First Name','Last Name','Assigned',
+    'Ticket','Status','Date Needed','Start Date','End Date','Start Time','End Time',
+    'Received At','First Assigned At','Completed At','Last Updated At',
+    'Completion Date','SDG','Core Value','Archived','Requester Type'];
+  wanted.forEach(function(field){
+    const col=headers.indexOf(field);
+    obj[field]=col<0?'':formatCellValue_(row[col],field);
+  });
+  obj.fullName=buildFullName_(obj);
+  obj.title=getRequestTitle_(obj);
+  obj.isArchived=isArchivedRequest_(obj);
+  obj.isCompleted=isCompletedRequest_(obj);
+  obj.isOpen=isOpenRequest_(obj);
+  obj.isUnassigned=isUnassignedRequest_(obj);
+  obj.isOverdue=isOverdue_(obj);
+  return obj;
+}
+
+function oscAllCompactRows_() {
+  const sheet=getSheet_();
+  const data=sheet.getDataRange().getValues();
+  if (!data.length) return [];
+  const headers=data[0].map(function(x){return String(x||'').trim()});
+  return data.slice(1).reduce(function(out,row,i){
+    if (!row.some(function(v){return v!=='' && v!==null && v!==undefined;})) return out;
+    out.push(oscRequestRecord_(row,headers,i+2));
+    return out;
+  },[]);
+}
+
+function oscBrief_(row){
+  return {rowNumber:row.rowNumber,id:row['Tracking Number'],title:row.title,
+    requester:row.fullName,requesterType:row['Requester Type'],office:row.Office,
+    assigned:row.Assigned,status:row.Status,ticket:row.Ticket,
+    dateNeeded:row['Date Needed'],submittedAt:row.Timestamp,
+    receivedAt:row['Received At'],completedAt:row['Completed At'],
+    completionDate:row['Completion Date'],archived:row.isArchived,
+    open:row.isOpen,completed:row.isCompleted,unassigned:row.isUnassigned,
+    overdue:row.isOverdue,requestType:row['Request Type']};
+}
+
+function oscMs_(value) {
+  if(!value) return null;
+  const normalized=String(value).trim();
+  const parsed=new Date(normalized);
+  return isNaN(parsed.getTime())?null:parsed.getTime();
+}
+function oscSoon_(row) {
+  const d=oscMs_(row['Date Needed']);
+  if(d===null) return false;
+  const days=(d-Date.now())/86400000;
+  return !row.isCompleted && days>=-1 && days<=3;
+}
+function oscAttentionScore_(row) {
+  if (row.isCompleted || row.isArchived) return -999;
+  if (row.isUnassigned) return 100;
+  if (row.isOverdue) return 90;
+  const st=String(row.Status||'').toLowerCase();
+  if (/review|revision/.test(st)) return 80;
+  if(oscSoon_(row)) return 70;
+  return row.isOpen?40:10;
+}
+/** One compact, paginated payload. No full descriptions/emails sent to table views. */
+function getRequestOverview_(params){
+  params=params||{};
+  const rows=oscAllCompactRows_();
+  const active=rows.filter(function(x){return !x.isArchived;});
+  const summary={
+    total:active.length,
+    open:active.filter(function(x){return x.isOpen&&!x.isCompleted;}).length,
+    unassigned:active.filter(function(x){return x.isUnassigned&&!x.isCompleted;}).length,
+    completed:active.filter(function(x){return x.isCompleted;}).length,
+    overdue:active.filter(function(x){return x.isOverdue&&!x.isCompleted;}).length,
+    review:active.filter(function(x){return /review|revision/i.test(x.Status)&&!x.isCompleted;}).length,
+    dueSoon:active.filter(oscSoon_).length,
+    archived:rows.length-active.length
+  };
+  const view=String(params.view||'action').toLowerCase();
+  const status=String(params.status||'').toLowerCase().trim();
+  const query=String(params.search||'').toLowerCase().trim().slice(0,160);
+  let selected=rows.filter(function(r){
+    if (view==='archived') return r.isArchived;
+    if(r.isArchived) return false;
+    if(view==='completed') return r.isCompleted;
+    if(view==='unassigned') return !r.isCompleted && r.isUnassigned;
+    if(view==='open') return r.isOpen && !r.isCompleted;
+    if(view==='action') return !r.isCompleted && (r.isUnassigned || r.isOverdue || /review|revision/i.test(r.Status) || oscSoon_(r));
+    return true;
+  });
+  if(status) selected=selected.filter(function(r){return String(r.Status).toLowerCase()===status;});
+  const assigned=String(params.assigned||'').toLowerCase().trim();
+  if(assigned) selected=selected.filter(function(r){
+    return assigned==='unassigned'?!String(r.Assigned||'').trim():String(r.Assigned||'').toLowerCase()===assigned;
+  });
+  if(query) selected=selected.filter(function(r){
+    return [r['Tracking Number'],r.title,r.Office,r.fullName,r.Assigned,r.Status,r['Request Type']]
+      .join(' ').toLowerCase().indexOf(query)>=0;
+  });
+  selected.sort(function(a,b){
+    const score=oscAttentionScore_(b)-oscAttentionScore_(a);
+    if(score) return score;
+    const da=oscMs_(a['Date Needed']),db=oscMs_(b['Date Needed']);
+    if(da!==null&&db!==null) return da-db;
+    if(da!==null) return -1;
+    if(db!==null) return 1;
+    return b.rowNumber-a.rowNumber;
+  });
+  const page=Math.max(1,Math.floor(Number(params.page)||1));
+  const limit=Math.min(100,Math.max(10,Math.floor(Number(params.limit)||40)));
+  const attention=active.filter(function(r){return oscAttentionScore_(r)>=70;})
+    .sort(function(a,b){return oscAttentionScore_(b)-oscAttentionScore_(a);})
+    .slice(0,6).map(oscBrief_);
+  return {success:true,version:'1.7.0',summary:summary,
+    items:selected.slice((page-1)*limit,page*limit).map(oscBrief_),
+    attention:attention,page:page,limit:limit,totalMatches:selected.length,
+    totalPages:Math.max(1,Math.ceil(selected.length/limit))};
+}
+
+function getRequestDetail_(params){
+  params=params||{};
+  const sheet=getSheet_();
+  const expected=String(params.rid||'').trim();
+  const headers=getHeaders_(sheet);
+  let rowNum=Math.floor(Number(params.rowNumber));
+  if ((!Number.isFinite(rowNum)||rowNum<2) && expected) {
+    const col=headers.indexOf('Tracking Number');
+    if(col<0) throw new Error('Tracking Number column not found.');
+    const ids=sheet.getRange(2,col+1,Math.max(0,sheet.getLastRow()-1),1).getDisplayValues();
+    const match=ids.findIndex(function(row){return String(row[0]||'').trim()===expected});
+    rowNum=match<0?NaN:match+2;
+  }
+  if(!Number.isFinite(rowNum)||rowNum<2||rowNum>sheet.getLastRow()) throw new Error('Request not found.');
+  let item=getRowObject_(sheet,headers,rowNum);
+  if(expected && expected!==String(item['Tracking Number']||'').trim()) {
+    const col=headers.indexOf('Tracking Number');
+    const ids=col<0?[]:sheet.getRange(2,col+1,sheet.getLastRow()-1,1).getDisplayValues();
+    const match=ids.findIndex(function(row){return String(row[0]||'').trim()===expected});
+    if(match<0) throw new Error('Request ID was not found.');
+    item=getRowObject_(sheet,headers,match+2);
+  }
+  return {success:true,version:'1.7.0',headers:headers,request:item};
+}
+
+/** Paginated reporting data, intentionally fetched only on the Reports page. */
+function getReportData_(params){
+  params=params||{};
+  const page=Math.max(1,Math.floor(Number(params.page)||1));
+  const limit=Math.min(125,Math.max(25,Math.floor(Number(params.limit)||100)));
+  // Report data is on-demand and briefly cached by page to avoid rereading
+  // thousands of rows on each report pagination request.
+  const cache=CacheService.getScriptCache();
+  const cacheKey='osc-v17-report-'+limit+'-'+page;
+  const fromCache=cache.get(cacheKey);
+  if(fromCache){try{return JSON.parse(fromCache)}catch(ignore){}}
+  const rows=oscAllCompactRows_();
+  const totalPages=Math.max(1,Math.ceil(rows.length/limit));
+  let response=null;
+  for(let n=1;n<=totalPages;n++){
+    const item={success:true,version:'1.7.0',items:rows.slice((n-1)*limit,n*limit),
+      page:n,limit:limit,total:rows.length,totalPages:totalPages};
+    if(n===page) response=item;
+    const data=JSON.stringify(item);
+    if(data.length<90000) cache.put('osc-v17-report-'+limit+'-'+n,data,30);
+  }
+  return response||{success:true,version:'1.7.0',items:[],page,limit,total:rows.length,totalPages};
+}
 
 function getRequests_() {
   const sheet = getSheet_();
@@ -342,6 +549,7 @@ function updateRequestFromParams_(params) {
 
   return updateRequest_({
     rowNumber: params.rowNumber,
+    expectedRid: params.expectedRid,
     updates
   });
 }
@@ -353,6 +561,7 @@ function updateRequest_(payload) {
 
   const sheet = getSheet_();
   ensureArchiveColumn_(sheet);
+  ensureLifecycleColumns_(sheet);
   const headers = getHeaders_(sheet);
   const rowNumber = Number(payload.rowNumber);
   const updates = payload.updates || {};
@@ -362,6 +571,8 @@ function updateRequest_(payload) {
   }
 
   const oldItem = getRowObject_(sheet, headers, rowNumber);
+  if (payload.expectedRid && String(oldItem['Tracking Number']||'').trim() !== String(payload.expectedRid).trim())
+    throw new Error('The request row moved or its ID changed. Return to Dashboard and reopen the project. No data was changed.');
 
   const oldTicket = normalize_(oldItem['Ticket']);
   const newTicket = normalize_(
@@ -385,20 +596,22 @@ function updateRequest_(payload) {
   }
 
   const allowedFields = [
-    'Tracking Number',
-    'Ticket',
-    'Confirmation Email',
-    'Deliverable(s) Email',
-    'Close Email',
-    'Status',
-    'Assigned',
-    'Project Link',
-    'Notes',
-    'Completion Date',
-    'Remarks',
-    'Date Needed',
-    'Archived'
+    // Requester-provided information can be revised on the new Project page.
+    'Email Address','Last Name','First Name','Office','Requester Type',
+    'Adviser Name','Adviser Email','Request Type','Purpose',
+    'Activity Proposal Title','Description','Start Time','End Time',
+    'Start Date','End Date','Where','Who','SDG','Core Value',
+    'Proposal','Request','Date Needed','Size/Dimensions',
+    'Design Peg/Reference','Remarks','Caption','Assets Drive Link',
+    // Established management workflow fields.
+    'Ticket','Confirmation Email','Deliverable(s) Email',
+    'Close Email','Status','Assigned','Project Link','Notes',
+    'Completion Date'
   ];
+  // Do not permit changing audit timestamps, generated tracking IDs, archive,
+  // row numbers or automation metadata via the generic update endpoint.
+  const unsupported = Object.keys(updates).filter(function(key){return allowedFields.indexOf(key) === -1;});
+  if (unsupported.length) throw new Error('Field cannot be edited: '+unsupported.join(', '));
 
   Object.keys(updates).forEach(fieldName => {
     if (!allowedFields.includes(fieldName)) return;
@@ -406,9 +619,31 @@ function updateRequest_(payload) {
     const colIndex = headers.indexOf(fieldName);
 
     if (colIndex !== -1) {
-      sheet.getRange(rowNumber, colIndex + 1).setValue(updates[fieldName]);
+      const cellValue = updates[fieldName];
+      const safeValue = typeof cellValue === 'string' && /^[=+@\-]/.test(cellValue.trimStart()) && fieldName !== 'Date Needed' && fieldName !== 'Start Date' && fieldName !== 'End Date'
+        ? '\'' + cellValue : cellValue;
+      sheet.getRange(rowNumber, colIndex + 1).setValue(safeValue);
     }
   });
+
+  // Capture first assignment/receipt and completion at the actual transition.
+  // Historical rows without those timestamps remain unknown, not estimated.
+  const now = new Date();
+  if (!String(oldItem['First Assigned At'] || '').trim() &&
+      !String(oldItem['Assigned'] || '').trim() && newAssigned) {
+    setCellByHeader_(sheet, headers, rowNumber, 'First Assigned At', now);
+  }
+  if (!String(oldItem['Received At'] || '').trim() &&
+      oldTicket !== 'open' && oldTicket !== 'closed' && newTicket === 'open') {
+    setCellByHeader_(sheet, headers, rowNumber, 'Received At', now);
+  }
+  const oldStatus = normalize_(oldItem['Status']);
+  const newStatus = normalize_(Object.prototype.hasOwnProperty.call(updates, 'Status') ? updates['Status'] : oldItem['Status']);
+  if (!String(oldItem['Completed At'] || '').trim() &&
+      ((newTicket === 'closed' && oldTicket !== 'closed') || (newStatus === 'completed' && oldStatus !== 'completed'))) {
+    setCellByHeader_(sheet, headers, rowNumber, 'Completed At', now);
+  }
+  if (Object.keys(updates).length) setCellByHeader_(sheet, headers, rowNumber, 'Last Updated At', now);
 
   const updatedItem = getRowObject_(sheet, headers, rowNumber);
 
@@ -476,13 +711,14 @@ function updateRequest_(payload) {
   };
 }
 
-function markRequestCompleted_(rowNumber) {
+function markRequestCompleted_(rowNumber, expectedRid) {
   if (!rowNumber) {
     throw new Error('Missing row number.');
   }
 
   const sheet = getSheet_();
   ensureArchiveColumn_(sheet);
+  ensureLifecycleColumns_(sheet);
   const headers = getHeaders_(sheet);
   const targetRow = Number(rowNumber);
 
@@ -491,6 +727,8 @@ function markRequestCompleted_(rowNumber) {
   }
 
   const currentItem = getRowObject_(sheet, headers, targetRow);
+  if (expectedRid && String(currentItem['Tracking Number']||'').trim() !== String(expectedRid).trim())
+    throw new Error('Request ID no longer matches this row. No data was changed.');
   const assigned = String(currentItem['Assigned'] || '').trim();
 
   if (!assigned) {
@@ -535,6 +773,10 @@ function markRequestCompleted_(rowNumber) {
       sheet.getRange(targetRow, colIndex + 1).setValue(updates[fieldName]);
     }
   });
+  const completedNow = new Date();
+  if (!String(currentItem['Completed At'] || '').trim())
+    setCellByHeader_(sheet, headers, targetRow, 'Completed At', completedNow);
+  setCellByHeader_(sheet, headers, targetRow, 'Last Updated At', completedNow);
 
   if (shouldSendCompletionNotification) {
     currentItem['Completion Date'] = completionDate;
@@ -550,18 +792,24 @@ function markRequestCompleted_(rowNumber) {
 }
 
 
-function setRequestArchived_(rowNumber, shouldArchive) {
+function setRequestArchived_(rowNumber, shouldArchive, expectedRid) {
   if (!rowNumber) {
     throw new Error('Missing row number.');
   }
 
   const sheet = getSheet_();
   ensureArchiveColumn_(sheet);
+  ensureLifecycleColumns_(sheet);
   const headers = getHeaders_(sheet);
   const targetRow = Number(rowNumber);
 
   if (targetRow < 2) {
     throw new Error('Invalid row number.');
+  }
+  if (expectedRid) {
+    const item=getRowObject_(sheet,headers,targetRow);
+    if (String(item['Tracking Number']||'').trim()!==String(expectedRid).trim())
+      throw new Error('Request ID no longer matches this row. No data was changed.');
   }
 
   setCellByHeader_(
@@ -571,6 +819,7 @@ function setRequestArchived_(rowNumber, shouldArchive) {
     'Archived',
     shouldArchive ? 'Yes' : ''
   );
+  setCellByHeader_(sheet, headers, targetRow, 'Last Updated At', new Date());
 
   return {
     success: true,
@@ -593,6 +842,7 @@ function assignRequest_(rowNumber, assignedTo) {
   }
 
   const sheet = getSheet_();
+  ensureLifecycleColumns_(sheet);
   const headers = getHeaders_(sheet);
   const assignedColIndex = headers.indexOf('Assigned');
 
@@ -600,9 +850,11 @@ function assignRequest_(rowNumber, assignedTo) {
     throw new Error('Assigned column not found.');
   }
 
-  sheet
-    .getRange(Number(rowNumber), assignedColIndex + 1)
-    .setValue(cleanAssignedTo);
+  const current = getRowObject_(sheet, headers, Number(rowNumber));
+  sheet.getRange(Number(rowNumber), assignedColIndex + 1).setValue(cleanAssignedTo);
+  if (!String(current['Assigned'] || '').trim() && cleanAssignedTo && !String(current['First Assigned At'] || '').trim())
+    setCellByHeader_(sheet, headers, Number(rowNumber), 'First Assigned At', new Date());
+  setCellByHeader_(sheet, headers, Number(rowNumber), 'Last Updated At', new Date());
 
   return {
     success: true,
@@ -616,6 +868,7 @@ function updateRequestStatus_(rowNumber, status) {
   }
 
   const sheet = getSheet_();
+  ensureLifecycleColumns_(sheet);
   const headers = getHeaders_(sheet);
   const statusColIndex = headers.indexOf('Status');
 
@@ -623,9 +876,11 @@ function updateRequestStatus_(rowNumber, status) {
     throw new Error('Status column not found.');
   }
 
-  sheet
-    .getRange(Number(rowNumber), statusColIndex + 1)
-    .setValue(status || '');
+  const current = getRowObject_(sheet, headers, Number(rowNumber));
+  sheet.getRange(Number(rowNumber), statusColIndex + 1).setValue(status || '');
+  if (normalize_(status) === 'completed' && normalize_(current['Status']) !== 'completed' && !String(current['Completed At'] || '').trim())
+    setCellByHeader_(sheet, headers, Number(rowNumber), 'Completed At', new Date());
+  setCellByHeader_(sheet, headers, Number(rowNumber), 'Last Updated At', new Date());
 
   return {
     success: true,
@@ -1654,7 +1909,9 @@ function setCellByHeader_(sheet, headers, rowNumber, headerName, value) {
 
 function formatCellValue_(value, headerName) {
   if (value instanceof Date) {
-    if (headerName === 'Timestamp') {
+    if (headerName === 'Timestamp' || headerName === 'Received At' ||
+        headerName === 'Completed At' || headerName === 'First Assigned At' ||
+        headerName === 'Last Updated At') {
       return Utilities.formatDate(
         value,
         CONFIG.TIMEZONE,
@@ -2037,8 +2294,11 @@ function getMonitoringTagQueue_(pin) {
         deferred:!!post.deferredAt,
         coreValues:post.coreValues.filter(function(v){return !!String(v||'').trim();})};
     });
+  // Explicit capability handshake prevents an old deployed web app from silently
+  // refusing SDG selections beyond five. This field reflects the ACTIVE deployment.
   return {success:true,pending:pending,count:pending.length,
-    deferredCount:pending.filter(function(row){return row.deferred;}).length};
+    deferredCount:pending.filter(function(row){return row.deferred;}).length,
+    apiVersion:'v1.6.4.2', maxSdgs:17, additionalSdgsColumn:'O'};
 }
 
 /** Persistent, nondestructive "Move to End" action for untagged posts. */
@@ -2144,8 +2404,20 @@ function saveMonitoringTags_(params) {
     const queueHeader=String(sheet.getRange(3,14).getDisplayValue()||'').trim();
     if (queueHeader==='Tagging Queue Deferred At') sheet.getRange(rowNumber,14).clearContent();
     SpreadsheetApp.flush();
-    return {success:true,rowNumber:rowNumber,title:title,
-      message:'Title, all selected SDGs, and Core Values saved in the Post Monitoring Log.'};
+    // Read back the saved first-five and extra-goal cells. Never return a success
+    // message claiming all 17 were saved unless the Sheet contains every label.
+    const storedFirst=sheet.getRange(rowNumber,5,1,5).getDisplayValues()[0]
+      .filter(function(v){return !!String(v||'').trim();});
+    const storedExtra=String(sheet.getRange(rowNumber,15).getDisplayValue()||'');
+    const readback=storedFirst.concat(getExtraSdgLabels_(storedExtra));
+    const verified=(readback.length===labels.length &&
+      labels.every(function(label,i){return readback[i]===label;}));
+    return {success:verified,rowNumber:rowNumber,title:title,
+      apiVersion:'v1.6.4.2',maxSdgs:17,
+      savedSdgCount:readback.length,additionalSdgCount:getExtraSdgLabels_(storedExtra).length,
+      message:verified
+        ? 'Title, '+readback.length+' SDGs, and Core Values saved and verified in the Monitoring Sheet.'
+        : 'The Sheet write was not fully verified. Refresh the database before attempting another save.'};
   } finally {lock.releaseLock();}
 }
 
@@ -2232,7 +2504,7 @@ function upgradeMonitoringSummaryForAllSdgs() {
   if (old.length!==17 || old.some(function(r){return !r[0] || r[0].indexOf('COUNTIF')===-1;})) {
     throw new Error('SDG Summary count formulas have been customized. No formulas were changed.');
   }
-  const protectedCells=['B4','J8','G10','Q8','M10'];
+  const protectedCells=['B4','K8','G10','Q8','M10'];
   protectedCells.forEach(function(a1){
     const oldFormula=summary.getRange(a1).getFormula();
     if (!oldFormula || (a1==='G10'||a1==='M10' ? oldFormula.indexOf('FILTER')===-1 : oldFormula.indexOf('COUNT')===-1)) {
@@ -2254,7 +2526,7 @@ function upgradeMonitoringSummaryForAllSdgs() {
     counts.push(['=COUNTIF('+log+'$E$4:$I,C'+row+')+COUNTIF('+log+'$O$4:$O,"*"&C'+row+'&"*")']);
   }
   summary.getRange('D9:D25').setFormulas(counts);
-  summary.getRange('J8').setFormula('=IF(H8="All Goals",COUNTA('+log+'$D$4:$D),COUNTIF('+log+'$E$4:$I,H8)+COUNTIF('+log+'$O$4:$O,"*"&H8&"*"))');
+  summary.getRange('K8').setFormula('=IF(H8="All Goals",COUNTA('+log+'$D$4:$D),COUNTIF('+log+'$E$4:$I,H8)+COUNTIF('+log+'$O$4:$O,"*"&H8&"*"))');
   const matches=['E','F','G','H','I'].map(function(col){return '('+log+'$'+col+'$4:$'+col+'=H8)';});
   matches.push('ARRAYFORMULA(IFERROR(ISNUMBER(SEARCH(H8,'+log+'$O$4:$O)),FALSE))');
   const sdgFilter='=IFERROR(IF(H8="All Goals",FILTER('+log+'$B$4:$F,'+log+'$D$4:$D<>""),FILTER('+log+'$B$4:$F,'+matches.join('+')+')), {"No matching posts found for selected SDG","","","",""})';
@@ -2276,6 +2548,19 @@ function testMonitoringConnection() {
   const result={success:true,spreadsheet:sheet.getParent().getName(),
     tab:sheet.getName(),posts:rows.length,
     needsTagging:rows.filter(function(row){return row.url&&row.sdgs.every(function(x){return !x;});}).length};
+  Logger.log(JSON.stringify(result));
+  return result;
+}
+
+/** v1.6.4.2 read-only diagnostic: test in Apps Script editor, no writes. */
+function testSeventeenSdgLimit() {
+  const picks=Array.from({length:17},function(_,i){return String(i+1);}).join(',');
+  const chosen=parseMonitoringSelections_(picks,1,17,function(token){
+    return /^\d+$/.test(token) && Number(token)>=1 && Number(token)<=17;
+  });
+  if(chosen.length!==17) throw new Error('Expected 17 SDGs. Got '+chosen.length);
+  const result={success:true,apiVersion:'v1.6.4.2',maxSdgs:17,
+    message:'All 17 SDG inputs are accepted by this source code. Deploy a new version to publish it.'};
   Logger.log(JSON.stringify(result));
   return result;
 }

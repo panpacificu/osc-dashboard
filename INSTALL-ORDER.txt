@@ -1,11 +1,13 @@
-OSC Dashboard v1.6.4 — Complete installation
+OSC WORKSPACE v1.7.0 — INSTALL ORDER
 
-1. Back up Dashboard.gs, your verified config.js, and the monitoring Google Sheet.
-2. Replace EXISTING Dashboard Apps Script Dashboard.gs, preserving actual MCR spreadsheet ID and tab.
-3. Run testDashboardConnection and testMonitoringConnection.
-4. Run upgradeMonitoringSummaryForAllSdgs ONCE (adds O3 + updates formulas, backs up summary tab).
-5. Update EXISTING Dashboard Web App deployment → Edit → New version.
-6. Verify current Dashboard API_URL in config.js; upload complete frontend to GitHub root.
-7. Test Select All 17, Save & Next, Post Database filtering and Sheet summary.
+1. BACK UP live Dashboard.gs, config.js, MCR Sheet and repo.
+2. Install apps-script/Dashboard.gs in the EXISTING Dashboard project. Set the real SPREADSHEET_ID and verify SHEET_NAME.
+3. Save; run setupOverhaulColumns once; verify testDashboardConnection/testMonitoringConnection.
+4. Edit EXISTING Apps Script Web App deployment → New version → Deploy. Preserve its /exec URL.
+5. Verify getSystemCapabilities and getRequestOverview API actions.
+6. Check config.js API_URL matches the actual Dashboard /exec URL; do not use a guessed URL.
+7. Upload all ZIP frontend contents to GitHub repo root (main branch).
+8. Test Requests → Project page → Statistics → Reports → More tools.
+9. Use a TEST REQUEST to exercise editing and workflow notifications. Real completion can send emails.
 
-See INSTALL-v1.6.4.md for details.
+See INSTALL-v1.7.0.md for detailed instructions, limitations and rollback.
