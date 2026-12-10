@@ -1,4 +1,4 @@
-/** OSC v2.0.5: Supabase-first API; mail queued for Google Apps Script MailApp; Google Chat feedback notifications.
+/** OSC v2.0.6: Supabase-first API; mail queued for Google Apps Script MailApp; Google Chat feedback notifications.
  * Deploy with verify_jwt=false; ALL privileged routes enforce auth here. Never expose SECRET/BRIDGE values.
  */
 import { createClient } from 'npm:@supabase/supabase-js@2';
@@ -44,13 +44,50 @@ async function staff(req:Request){const jwt=(req.headers.get('authorization')||'
 async function readBody(req:Request):Promise<Obj>{if(req.method==='GET')return Object.fromEntries(new URL(req.url).searchParams.entries());const parsed=await req.json().catch(()=>({}));if(!parsed||Array.isArray(parsed)||typeof parsed!=='object')throw new Error('Invalid JSON payload.');return parsed as Obj;}
 // Deliverable messages and review notifications use the existing private OSC Google Chat webhook.
 // A Chat outage must never roll back a recorded requester decision.
-async function chat(message:string):Promise<boolean>{
+async function chat(message:string|Obj):Promise<boolean>{
  if(!CHAT_WEBHOOK){console.warn('OSC Chat notification skipped: OSC_CHAT_WEBHOOK_URL is not configured');return false;}
  try{
-  const response=await fetch(CHAT_WEBHOOK,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({text:message})});
+  const payload=typeof message==='string'?{text:message}:message;
+  const response=await fetch(CHAT_WEBHOOK,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(payload)});
   if(!response.ok){console.error('OSC Chat notification failed: HTTP '+response.status);return false;}
   return true;
  }catch(e){console.error('OSC Chat notification error',String(e));return false;}
+}
+/** Restore the original Dashboard.gs Google Chat cardsV2 request-received layout.
+ * Chat is sent when the receipt is recorded; mail remains queued for MailApp.
+ * Never announce an email as sent merely because it has been queued.
+ */
+function requestReceivedCard(row:Obj,assignee:string):Obj{
+ const orig:Obj = row.original_values && typeof row.original_values==='object' && !Array.isArray(row.original_values)
+   ? row.original_values as Obj : {};
+ const value=(v:unknown,max=1200)=>plain(v,max)||'—';
+ const rid=value(row.rid,48);
+ const title=value(row.title,240);
+ const requester=plain(row.requester_name,260) ||
+   [plain(orig['First Name'],120),plain(orig['Last Name'],120)].filter(Boolean).join(' ') || '—';
+ const requestedOutputs=orig['Request'] || orig['Requested Output(s)'] || orig['Requested Outputs'] || '—';
+ const due=day(row.date_needed);
+ const dueText=due?new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'Asia/Manila'})
+   .format(new Date(due+'T12:00:00+08:00')):'—';
+ const fields:[string,string,boolean?][]=[
+  ['Requester',value(requester,260)],
+  ['Requesting Office',value(row.office,260)],
+  ['Request Type',value(row.request_type,200)],
+  ['Requested Output(s)',value(requestedOutputs,1500),true],
+  ['Date Needed',dueText],
+  ['Assigned Staff',value(assignee,140)]
+ ];
+ const widgets:Obj[]=fields.map(([label,text,wrap])=>({decoratedText:{topLabel:label,text:esc(text),wrapText:!!wrap}}));
+ const sections:Obj[]=[{header:'New Request Summary',widgets}];
+ if(FRONTEND.startsWith('https://'))sections.push({widgets:[{buttonList:{buttons:[{
+  text:'OPEN OSC DASHBOARD',onClick:{openLink:{url:FRONTEND+'/project.html?rid='+encodeURIComponent(rid)}}
+ }]}}]});
+ return {
+  text:'Request received: '+rid+' - '+title,
+  cardsV2:[{cardId:'osc-received-'+rid.toLowerCase().replace(/[^a-z0-9_-]/g,'-'),card:{
+   header:{title:'📥 Request Received',subtitle:esc(rid+' · '+title)},sections
+  }}]
+ };
 }
 function reviewChatMessage(rid:unknown,title:unknown,assignee:unknown,decision:string,feedback:string):string{
  const revised=decision==='revision';
@@ -186,7 +223,7 @@ async function handleStaff(action:string,b:Obj,account:Obj){const actor=String(a
   });
   if(error)throw new Error('Could not receive request: '+error.message);
   if(receipt?.already_received)throw new Error('Another staff member has already received this request. Refresh the page.');
-  await chat(`📥 *OSC Request Received*\n*Request:* ${plain(row.rid,40)} — ${plain(row.title,160)}\n*Assigned:* ${assignee}\n*Receipt email:* Queued via Google Apps Script`);
+  await chat(requestReceivedCard(row,assignee));
   return {request:await requireReq(rid),receipt_email_queued:receipt?.mail_queued===true};
  }
  if(action==='update'){
