@@ -1,4 +1,4 @@
-/** OSC v2.0.4: Supabase-first API; mail queued for Google Apps Script MailApp; Google Chat feedback notifications.
+/** OSC v2.0.5: Supabase-first API; mail queued for Google Apps Script MailApp; Google Chat feedback notifications.
  * Deploy with verify_jwt=false; ALL privileged routes enforce auth here. Never expose SECRET/BRIDGE values.
  */
 import { createClient } from 'npm:@supabase/supabase-js@2';
@@ -86,15 +86,51 @@ const stamp = (x:unknown)=>x?new Date(String(x)).getTime():0;
 const completed = (x:Obj)=>!!x.completed_at || /^(completed|closed)$/i.test(String(x.status||''));
 const active = (x:Obj)=>!completed(x)&&!x.archived;
 const over = (x:Obj)=>{const d=day(x.date_needed);return active(x)&&!!d&&new Date(d+'T23:59:59+08:00').getTime()<Date.now()};
-async function list(body:Obj){let query=db.from('osc_requests').select('rid,title,office,request_type,requester_name,assigned_to,status,review_status,date_needed,submitted_at,received_at,completed_at,archived',{count:'exact'}).order('submitted_at',{ascending:false});
- const view=plain(body.view,30),q=plain(body.q,120),page=Math.max(1,Math.min(10000,Number(body.page)||1)),size=30;
- if(view==='completed')query=query.not('completed_at','is',null); else if(view==='open')query=query.is('completed_at',null).eq('archived',false); else if(view==='unassigned')query=query.is('completed_at',null).eq('archived',false).eq('assigned_to',''); else if(view==='archived')query=query.eq('archived',true); else query=query.eq('archived',false);
- if(q)query=query.or(`rid.ilike.%${q.replace(/[,()%]/g,'')}%,title.ilike.%${q.replace(/[,()%]/g,'')}%,office.ilike.%${q.replace(/[,()%]/g,'')}%`);
- const {data,count,error}=await query.range((page-1)*size,page*size-1);if(error)throw error;
- const summaryRows=await many('rid,status,review_status,assigned_to,completed_at,archived,date_needed,title,office,submitted_at,request_type,received_at');
- const todo=summaryRows.filter(active).sort((a,b)=>{const score=(r:Obj)=> (!r.assigned_to?3:0)+(over(r)?4:0)+(r.review_status==='revision_requested'?2:0)+(r.review_status==='approved'?2:0);return score(b)-score(a)||stamp(a.date_needed)-stamp(b.date_needed);});
- return {items:data||[],total:count||0,page,pages:Math.max(1,Math.ceil((count||0)/size)),priority:todo.slice(0,7),summary:{total:summaryRows.length,completed:summaryRows.filter(completed).length,open:summaryRows.filter(active).length,unassigned:summaryRows.filter(x=>active(x)&&!x.assigned_to).length,overdue:summaryRows.filter(over).length,awaiting:summaryRows.filter(x=>active(x)&&x.review_status==='awaiting_review').length,approved:summaryRows.filter(x=>active(x)&&x.review_status==='approved').length,revision:summaryRows.filter(x=>active(x)&&x.review_status==='revision_requested').length}};
+// In this dashboard, priority means intake work — NOT overdue assigned projects.
+// Historical imports might have assigned staff and "Ongoing" status but no verified
+// Received At. We preserve their ongoing classification without fabricating a time.
+const legacyOngoing = (r:Obj) => {
+ if (r.received_at || !plain(r.assigned_to,140)) return false;
+ const s=plain(r.status,100).toLowerCase();
+ const hasProgress=!!s && !/^(pending|new|submitted|open|unassigned|not received|awaiting receipt)$/.test(s);
+ return hasProgress || (!!r.review_status && r.review_status!=='not_sent');
+};
+const needsIntake = (r:Obj) => active(r) && (!plain(r.assigned_to,140) || (!r.received_at && !legacyOngoing(r)));
+const ongoingRequest = (r:Obj) => active(r) && !needsIntake(r);
+async function list(body:Obj){
+ const view=plain(body.view,30)||'ongoing',q=plain(body.q,120).toLowerCase();
+ const filterStatus=plain(body.status,100).toLowerCase(),filterStaff=plain(body.assigned,150).toLowerCase();
+ const page=Math.max(1,Math.min(10000,Number(body.page)||1)),size=30;
+ // ONE Supabase dataset is sufficient for counts, priority list and paginated view.
+ // Unlike the former query, status-only Completed legacy rows are classified correctly.
+ const rows=await many('rid,status,review_status,assigned_to,completed_at,archived,date_needed,title,office,submitted_at,request_type,received_at,requester_name');
+ const activeRows=rows.filter(active),pendingRows=activeRows.filter(needsIntake),ongoingRows=activeRows.filter(ongoingRequest);
+ const prioritized=[...pendingRows].sort((a,b)=>{
+  const priority=(x:Obj)=>!plain(x.assigned_to,140)?0:1;
+  return priority(a)-priority(b) || stamp(b.submitted_at)-stamp(a.submitted_at);
+ });
+ let selected:Obj[];
+ if(view==='ongoing'||view==='open')selected=ongoingRows;
+ else if(view==='pending'||view==='unassigned')selected=view==='unassigned'?pendingRows.filter(r=>!plain(r.assigned_to,140)):pendingRows;
+ else if(view==='overdue')selected=activeRows.filter(over);
+ else if(view==='completed')selected=rows.filter(r=>completed(r)&&!r.archived);
+ else if(view==='archived')selected=rows.filter(r=>!!r.archived);
+ else selected=rows.filter(r=>!r.archived);
+ if(q)selected=selected.filter(r=>[r.rid,r.title,r.office,r.requester_name,r.assigned_to].some(v=>String(v||'').toLowerCase().includes(q)));
+ if(filterStatus)selected=selected.filter(r=>plain(r.status,100).toLowerCase()===filterStatus);
+ if(filterStaff)selected=selected.filter(r=>filterStaff==='unassigned'?!plain(r.assigned_to,140):plain(r.assigned_to,140).toLowerCase()===filterStaff);
+ const total=selected.length,pages=Math.max(1,Math.ceil(total/size));
+ const safePage=Math.min(page,pages),items=selected.slice((safePage-1)*size,safePage*size);
+ return {items,total,page:safePage,pages,priority:prioritized.slice(0,7),priorityTotal:prioritized.length,
+  summary:{total:rows.length,completed:rows.filter(completed).length,open:activeRows.length,ongoing:ongoingRows.length,pending:pendingRows.length,
+   unassigned:activeRows.filter(r=>!plain(r.assigned_to,140)).length,
+   unreceived:pendingRows.filter(r=>!!plain(r.assigned_to,140)).length,
+   overdue:activeRows.filter(over).length,
+   awaiting:activeRows.filter(r=>r.review_status==='awaiting_review').length,
+   approved:activeRows.filter(r=>r.review_status==='approved').length,
+   revision:activeRows.filter(r=>r.review_status==='revision_requested').length}};
 }
+
 function philippineMonth(x:unknown){if(!x)return '';const d=new Date(String(x));if(isNaN(d.getTime()))return '';const parts=new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Manila',year:'numeric',month:'2-digit'}).formatToParts(d);return parts.find(x=>x.type==='year')?.value+'-'+parts.find(x=>x.type==='month')?.value;}
 function inMonth(x:unknown,month:string){return philippineMonth(x)===month;}
 function philippineDay(x:unknown){if(!x)return '';const d=new Date(String(x));if(isNaN(d.getTime()))return '';const parts=new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Manila',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(d);return [parts.find(x=>x.type==='year')?.value,parts.find(x=>x.type==='month')?.value,parts.find(x=>x.type==='day')?.value].join('-');}
