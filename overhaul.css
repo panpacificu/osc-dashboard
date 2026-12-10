@@ -31,3 +31,32 @@
  .oh-project-layout .oh-step{padding-bottom:11px}
  .oh-project-layout .oh-step:before{bottom:0}
 }
+
+/* v1.7.1 — less text, more glanceable actions */
+.oh-hero{padding-top:19px;padding-bottom:17px;align-items:center}
+.oh-hero h1{margin:0;letter-spacing:-.045em}
+.oh-kpis{margin-bottom:16px;gap:11px}
+.oh-kpi{padding:15px 17px}
+.oh-kpi span{margin-bottom:8px}
+.oh-kpi strong{margin:0;font-size:31px}
+.oh-panel-header{padding-top:16px;padding-bottom:16px}
+.oh-panel-header h2{margin:0}
+.oh-notice{position:fixed;z-index:4000;left:50%;top:10px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;width:max-content;max-width:calc(100% - 30px);background:#173d67;color:#fff;padding:10px 11px 10px 16px;box-shadow:0 12px 36px #1c34563f;border:1px solid #547398;border-radius:12px;font-size:12px;font-weight:750;line-height:1.4}
+.oh-notice[hidden]{display:none!important}
+.oh-notice-dot{width:8px;height:8px;border-radius:50%;background:#f4bc52;flex:none}
+.oh-notice-close{background:transparent;border:0;border-radius:7px;color:inherit;cursor:pointer;font-size:20px;line-height:1;padding:2px 6px;margin-left:6px}
+.oh-notice-close:hover,.oh-notice-close:focus-visible{background:#ffffff30}
+.oh-attention{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(min-width:691px) and (max-width:1100px){.oh-attention{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:690px){
+ .oh-attention{display:flex;overflow-x:auto;gap:10px;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:thin}
+ .oh-attention-item{flex:0 0 min(80vw,295px);scroll-snap-align:start}
+ .oh-attention>.oh-empty{min-width:100%}
+ .oh-notice{top:6px;font-size:11px}
+}
+@media print{.oh-notice{display:none!important}}
+
+/* Dismissible feedback notifications near the top of the screen */
+.oh-toast{bottom:auto;top:62px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:16px;max-width:min(530px,calc(100vw - 30px));width:max-content;padding:11px 12px 11px 16px}
+.oh-toast-close{background:transparent;color:inherit;border:0;border-radius:6px;padding:0 4px;font-size:20px;cursor:pointer;line-height:1}
+.oh-toast-close:hover,.oh-toast-close:focus-visible{background:#ffffff25}

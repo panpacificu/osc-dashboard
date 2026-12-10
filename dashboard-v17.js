@@ -8,7 +8,19 @@ function priority(r){if(r.completed||r.archived)return{label:'Completed',tone:'g
  if(/review|revision/i.test(r.status||''))return{label:'Review',tone:'violet'};
  const due=date(r.dateNeeded);if(due && (due.getTime()-Date.now())/864e5<=3 && due.getTime()+864e5>=Date.now())return{label:'Due soon',tone:'amber'};
  return{label:'In progress',tone:''};}
-function renderKpis(s){[['kpiUnassigned','unassigned'],['kpiOverdue','overdue'],['kpiReview','review'],['kpiOpen','open'],['kpiComplete','completed']].forEach(([id,key])=>$(id).textContent=Number(s[key]||0).toLocaleString());}
+let noticeSignature='';
+function notice(s){
+ const bar=$('ohNotice'),label=$('ohNoticeText');if(!bar||!label)return;
+ const overdue=Number(s.overdue||0),unassigned=Number(s.unassigned||0);
+ const parts=[];
+ if(overdue)parts.push(`${overdue.toLocaleString()} overdue`);
+ if(unassigned)parts.push(`${unassigned.toLocaleString()} unassigned`);
+ noticeSignature=`${overdue}|${unassigned}`;
+ let dismissed='';try{dismissed=sessionStorage.getItem('osc_notice_dismiss_v171')||''}catch(e){}
+ if(!parts.length||dismissed===noticeSignature){bar.hidden=true;return}
+ label.textContent=parts.join(' · ');bar.hidden=false;
+}
+function renderKpis(s){notice(s);[['kpiUnassigned','unassigned'],['kpiOverdue','overdue'],['kpiReview','review'],['kpiOpen','open'],['kpiComplete','completed']].forEach(([id,key])=>$(id).textContent=Number(s[key]||0).toLocaleString());}
 function renderAttention(rows){const el=$('attentionGrid');$('priorityTotal').textContent=rows.length?`${rows.length} highlighted`:'All clear';
  if(!rows.length){el.innerHTML='<div class="oh-empty">Nothing urgent right now. Check the full request list below.</div>';return}
  el.innerHTML=rows.map(r=>{const p=priority(r);return `<a class="oh-attention-item" href="${href(r)}"><span class="oh-tag ${p.tone}">${esc(p.label)}</span><strong>${esc(r.title||'Untitled request')}</strong><small>${esc(r.id||'No ID')} · ${esc(r.office||'No office')}</small><small>Due ${esc(displayDate(r.dateNeeded))} · ${esc(r.assigned||'Unassigned')}</small></a>`}).join('');}
@@ -19,7 +31,7 @@ async function load(){const serial=++state.serial;setBusy(true);try{const r=awai
  catch(e){if(serial!==state.serial)return;console.error(e);$('requestRows').innerHTML=`<tr><td colspan="7" class="oh-empty">${esc(e.message)}<br><small>Install and deploy the included v1.7.0 Dashboard.gs first.</small></td></tr>`;toast(e.message,'error')}
  finally{if(serial===state.serial){setBusy(false);$('prevPage').disabled=state.page<=1;$('nextPage').disabled=state.page>=state.totalPages}}}
 function view(v){state.view=v;state.page=1;document.querySelectorAll('.oh-tab').forEach(b=>b.classList.toggle('active',b.dataset.view===v));load();}
-let timer;document.addEventListener('DOMContentLoaded',()=>{const params=new URLSearchParams(location.search);const allowed=['action','open','all','completed','unassigned','archived'];if(allowed.includes(params.get('view')))state.view=params.get('view');document.querySelectorAll('.oh-tab').forEach(b=>{b.classList.toggle('active',b.dataset.view===state.view);b.addEventListener('click',()=>view(b.dataset.view))});document.querySelectorAll('[data-jump]').forEach(b=>b.addEventListener('click',()=>{view(b.dataset.jump);$('requestsPanel').scrollIntoView({behavior:'smooth'})}));$('reloadBtn').addEventListener('click',load);$('search').addEventListener('input',e=>{clearTimeout(timer);timer=setTimeout(()=>{state.search=e.target.value.trim();state.page=1;load()},270)});$('status').addEventListener('change',e=>{state.status=e.target.value;state.page=1;load()});$('assigned').addEventListener('change',e=>{state.assigned=e.target.value;state.page=1;load()});$('prevPage').addEventListener('click',()=>{if(state.page>1){state.page--;load()}});$('nextPage').addEventListener('click',()=>{if(state.page<state.totalPages){state.page++;load()}});
+let timer;document.addEventListener('DOMContentLoaded',()=>{const closeNotice=$('ohNoticeDismiss');if(closeNotice)closeNotice.addEventListener('click',()=>{const bar=$('ohNotice');bar.hidden=true;try{sessionStorage.setItem('osc_notice_dismiss_v171',noticeSignature)}catch(e){}});const params=new URLSearchParams(location.search);const allowed=['action','open','all','completed','unassigned','archived'];if(allowed.includes(params.get('view')))state.view=params.get('view');document.querySelectorAll('.oh-tab').forEach(b=>{b.classList.toggle('active',b.dataset.view===state.view);b.addEventListener('click',()=>view(b.dataset.view))});document.querySelectorAll('[data-jump]').forEach(b=>b.addEventListener('click',()=>{view(b.dataset.jump);$('requestsPanel').scrollIntoView({behavior:'smooth'})}));$('reloadBtn').addEventListener('click',load);$('search').addEventListener('input',e=>{clearTimeout(timer);timer=setTimeout(()=>{state.search=e.target.value.trim();state.page=1;load()},270)});$('status').addEventListener('change',e=>{state.status=e.target.value;state.page=1;load()});$('assigned').addEventListener('change',e=>{state.assigned=e.target.value;state.page=1;load()});$('prevPage').addEventListener('click',()=>{if(state.page>1){state.page--;load()}});$('nextPage').addEventListener('click',()=>{if(state.page<state.totalPages){state.page++;load()}});
  const deep=params.get('tracking')||params.get('rid');
  if(deep){call('getRequestDetail',{rid:deep}).then(r=>{if(r.success&&r.request){location.replace(href(r.request));return}load()}).catch(()=>load());}
  else load();});
