@@ -3,6 +3,7 @@ window.OSC_REPORT=(()=>{'use strict';
  const {date,hours,days}=OSC;
  const avg=xs=>{const nums=xs.filter(x=>Number.isFinite(x)&&x>=0);return nums.length?nums.reduce((a,b)=>a+b,0)/nums.length:null};
  const pct=(n,d)=>d?`${(100*n/d).toFixed(1)}%`:'—';
+ const estimated=r=>/estimated/i.test(String(r['Completion Time Source']||''));
  const value=(r,k)=>String(r[k]??'').trim();
  const isArchived=r=>r.isArchived===true||/^(yes|true|archived|hidden)$/i.test(String(r.Archived||''));
  const isCompleted=r=>r.isCompleted===true||/completed/i.test(value(r,'Status'))||/closed/i.test(value(r,'Ticket'));
@@ -11,17 +12,22 @@ window.OSC_REPORT=(()=>{'use strict';
  const parseMulti=s=>String(s||'').split(/\s*[,;|\n]+\s*/).map(x=>x.trim()).filter(Boolean);
  const daysUntil=(dateNeeded,done)=>{const d=date(dateNeeded),end=date(done);if(!d||!end)return null;return Math.round((Date.UTC(end.getFullYear(),end.getMonth(),end.getDate())-Date.UTC(d.getFullYear(),d.getMonth(),d.getDate()))/864e5)};
  function compute(rows,settings={}){const active=settings.includeArchived?rows:rows.filter(r=>!isArchived(r)),completed=active.filter(isCompleted),unassigned=active.filter(r=>!isCompleted(r)&&r.isUnassigned);
+ const exactTurnaround=completed.filter(r=>!estimated(r)).map(r=>hours(r.Timestamp,r['Completed At'])).filter(x=>x!==null);
+ const estimatedTurnaround=completed.filter(estimated).map(r=>hours(r.Timestamp,r['Completed At'])).filter(x=>x!==null);
  const receivedLag=active.map(r=>hours(r.Timestamp,r['Received At'])).filter(x=>x!==null),assignLag=active.map(r=>hours(r.Timestamp,r['First Assigned At'])).filter(x=>x!==null),turnaround=completed.map(r=>hours(r.Timestamp,r['Completed At'])).filter(x=>x!==null),processing=completed.map(r=>hours(r['Received At'],r['Completed At'])).filter(x=>x!==null),eventSpan=active.map(r=>days(r['Start Date'],r['End Date'])).filter(x=>x!==null),eventHours=active.filter(r=>r['Start Date']&&r['End Date']&&r['Start Time']&&r['End Time']).map(r=>hours(r['Start Date']+' '+r['Start Time'],r['End Date']+' '+r['End Time'])).filter(x=>x!==null),age=active.filter(r=>!isCompleted(r)).map(r=>hours(r.Timestamp,new Date())).filter(x=>x!==null);
  let onTime=0,knownTime=0,late=0;completed.forEach(r=>{const delta=daysUntil(r['Date Needed'],r['Completed At']||r['Completion Date']);if(delta!==null){knownTime++;if(delta<=0)onTime++;else late++}});
  const open=active.filter(r=>r.isOpen&&!isCompleted(r)).length,overdue=active.filter(r=>!isCompleted(r)&&r.isOverdue).length,review=active.filter(r=>!isCompleted(r)&&/review|revision/i.test(value(r,'Status'))).length;
+ const completedStaff=group(completed,r=>r.Assigned||'Unassigned');
+ const completedOffice=group(completed,r=>r.Office||'Unknown office');
+ const completedMonth=group(completed,r=>{const d=date(r['Completed At']||r['Completion Date']);return d?`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`:'Unknown date'}).sort((a,b)=>a.label.localeCompare(b.label));
  const monthly=group(active,r=>{const d=date(r.Timestamp);return d?`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`:'Unknown date'}).sort((a,b)=>a.label.localeCompare(b.label));
  return {total:active.length,all:rows.length,completed:completed.length,open,unassigned:unassigned.length,overdue,review,archived:rows.filter(isArchived).length,
   receivedLag:avg(receivedLag),receivedSamples:receivedLag.length,assignedLag:avg(assignLag),assignedSamples:assignLag.length,
-  turnaround:avg(turnaround),turnaroundSamples:turnaround.length,processing:avg(processing),processingSamples:processing.length,
+  turnaround:avg(turnaround),turnaroundSamples:turnaround.length,actualTurnaround:avg(exactTurnaround),actualSamples:exactTurnaround.length,estimatedTurnaround:avg(estimatedTurnaround),estimatedSamples:estimatedTurnaround.length,processing:avg(processing),processingSamples:processing.length,
   eventDays:avg(eventSpan),eventSamples:eventSpan.length,eventHours:avg(eventHours),eventHoursSamples:eventHours.length,
   age:avg(age),ageSamples:age.length,onTime,knownTime,late,onTimeRate:knownTime?100*onTime/knownTime:null,
-  counts:{status:group(active,r=>r.Status||r.Ticket||'Not specified'),staff:group(active,r=>r.Assigned||'Unassigned'),office:group(active,r=>r.Office||'Unknown office'),types:group(active,r=>r['Request Type']||'Unspecified'),outputs:group(active,r=>parseMulti(r.Request)||[]),sdgs:group(active,r=>sdgNumbers(r.SDG).map(n=>'SDG '+n)),values:group(active,r=>parseMulti(r['Core Value'])),months:monthly},
-  missing:{notReceived:active.filter(r=>!r['Received At']).length,notCompleted:completed.filter(r=>!r['Completed At']).length,missingEventDate:active.filter(r=>!r['Start Date']||!r['End Date']).length,missingNeededDate:active.filter(r=>!r['Date Needed']).length},
+  counts:{status:group(active,r=>r.Status||r.Ticket||'Not specified'),staff:group(active,r=>r.Assigned||'Unassigned'),staffCompleted:completedStaff,office:group(active,r=>r.Office||'Unknown office'),officeCompleted:completedOffice,completedMonths:completedMonth,types:group(active,r=>r['Request Type']||'Unspecified'),outputs:group(active,r=>parseMulti(r.Request)||[]),sdgs:group(active,r=>sdgNumbers(r.SDG).map(n=>'SDG '+n)),values:group(active,r=>parseMulti(r['Core Value'])),months:monthly},
+  missing:{estimated:completed.filter(estimated).length, recordedOrUnknown:completed.filter(r=>r['Completed At']&&!estimated(r)).length,notReceived:active.filter(r=>!r['Received At']).length,notCompleted:completed.filter(r=>!r['Completed At']).length,missingEventDate:active.filter(r=>!r['Start Date']||!r['End Date']).length,missingNeededDate:active.filter(r=>!r['Date Needed']).length},
   rows:active
  };
  }

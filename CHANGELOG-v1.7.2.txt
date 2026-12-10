@@ -1,0 +1,5 @@
+v1.7.2 | Dec 10, 2026 | Efficiency Statistics / Completion Backfill
+- One-call Statistics page; staff completed, office counts, duration samples
+- Protected 08:00 completion date estimates with explicit provenance and backup
+- Reports include staff completed tasks / completed by office / estimated-vs-other timestamps
+- Compact Priority Inbox unchanged

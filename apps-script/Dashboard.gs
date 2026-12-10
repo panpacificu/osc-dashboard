@@ -2,7 +2,7 @@
  * OSC REQUEST MANAGEMENT DASHBOARD API
  * Backend: Google Apps Script
  * Frontend: GitHub Pages
- * Version: 1.7.0
+ * Version: 1.7.2
  ****************************************************/
 
 const CONFIG = {
@@ -109,8 +109,12 @@ function doGet(e) {
         result = getReportData_(params);
         break;
 
+      case 'getEfficiencyStatistics':
+        result = getEfficiencyStatistics_(params);
+        break;
+
       case 'getSystemCapabilities':
-        result = {success:true,version:'1.7.0',requestOverview:true,projectPage:true,lifecycleTracking:true,reportData:true};
+        result = {success:true,version:'1.7.2',requestOverview:true,projectPage:true,lifecycleTracking:true,reportData:true,efficiencyStatistics:true,historicalCompletionBackfill:true};
         break;
 
       case 'getRequests':
@@ -276,7 +280,7 @@ function doPost(e) {
  ****************************************************/
 
 // v1.7.0: duration tracking. Only new transitions are stamped; no fabricated history.
-const OSC_AUDIT_HEADERS_ = ['First Assigned At','Received At','Completed At','Last Updated At'];
+const OSC_AUDIT_HEADERS_ = ['First Assigned At','Received At','Completed At','Last Updated At','Completion Time Source'];
 function ensureLifecycleColumns_(sheet) {
   const headers=getHeaders_(sheet);
   let next=sheet.getLastColumn();
@@ -302,7 +306,7 @@ function oscRequestRecord_(row,headers,rowNumber) {
     'Request','Request Type','Office','First Name','Last Name','Assigned',
     'Ticket','Status','Date Needed','Start Date','End Date','Start Time','End Time',
     'Received At','First Assigned At','Completed At','Last Updated At',
-    'Completion Date','SDG','Core Value','Archived','Requester Type'];
+    'Completion Time Source','Completion Date','SDG','Core Value','Archived','Requester Type'];
   wanted.forEach(function(field){
     const col=headers.indexOf(field);
     obj[field]=col<0?'':formatCellValue_(row[col],field);
@@ -335,7 +339,7 @@ function oscBrief_(row){
     assigned:row.Assigned,status:row.Status,ticket:row.Ticket,
     dateNeeded:row['Date Needed'],submittedAt:row.Timestamp,
     receivedAt:row['Received At'],completedAt:row['Completed At'],
-    completionDate:row['Completion Date'],archived:row.isArchived,
+    completionSource:row['Completion Time Source'],completionDate:row['Completion Date'],archived:row.isArchived,
     open:row.isOpen,completed:row.isCompleted,unassigned:row.isUnassigned,
     overdue:row.isOverdue,requestType:row['Request Type']};
 }
@@ -642,6 +646,7 @@ function updateRequest_(payload) {
   if (!String(oldItem['Completed At'] || '').trim() &&
       ((newTicket === 'closed' && oldTicket !== 'closed') || (newStatus === 'completed' && oldStatus !== 'completed'))) {
     setCellByHeader_(sheet, headers, rowNumber, 'Completed At', now);
+    setCellByHeader_(sheet, headers, rowNumber, 'Completion Time Source', 'System recorded');
   }
   if (Object.keys(updates).length) setCellByHeader_(sheet, headers, rowNumber, 'Last Updated At', now);
 
@@ -774,8 +779,10 @@ function markRequestCompleted_(rowNumber, expectedRid) {
     }
   });
   const completedNow = new Date();
-  if (!String(currentItem['Completed At'] || '').trim())
+  if (!String(currentItem['Completed At'] || '').trim()) {
     setCellByHeader_(sheet, headers, targetRow, 'Completed At', completedNow);
+    setCellByHeader_(sheet, headers, targetRow, 'Completion Time Source', 'System recorded');
+  }
   setCellByHeader_(sheet, headers, targetRow, 'Last Updated At', completedNow);
 
   if (shouldSendCompletionNotification) {
@@ -878,8 +885,10 @@ function updateRequestStatus_(rowNumber, status) {
 
   const current = getRowObject_(sheet, headers, Number(rowNumber));
   sheet.getRange(Number(rowNumber), statusColIndex + 1).setValue(status || '');
-  if (normalize_(status) === 'completed' && normalize_(current['Status']) !== 'completed' && !String(current['Completed At'] || '').trim())
+  if (normalize_(status) === 'completed' && normalize_(current['Status']) !== 'completed' && !String(current['Completed At'] || '').trim()) {
     setCellByHeader_(sheet, headers, Number(rowNumber), 'Completed At', new Date());
+    setCellByHeader_(sheet, headers, Number(rowNumber), 'Completion Time Source', 'System recorded');
+  }
   setCellByHeader_(sheet, headers, Number(rowNumber), 'Last Updated At', new Date());
 
   return {
@@ -2150,6 +2159,197 @@ function testDashboardConnection() {
  * Does NOT change or recreate 'SDG Summary & Grouping'.
  * Keep the existing MCR request endpoints unchanged.
  ****************************************************/
+
+/****************************************************
+ * v1.7.2 — Historical Completion Time Backfill
+ * Never rewrites original Completion Date or existing Completed At.
+ * Historical 08:00 is an estimate, NOT a recorded completion time.
+ ****************************************************/
+const OSC_BACKFILL_SOURCE_ = 'Estimated — 08:00 from Completion Date';
+const OSC_BACKFILL_BACKUP_PROPERTY_ = 'OSC_COMPLETION_BACKFILL_BACKUP_SHEET';
+
+function oscDateOnly_(value) {
+  if (value instanceof Date && !isNaN(value.getTime()))
+    return Utilities.formatDate(value, CONFIG.TIMEZONE, 'yyyy-MM-dd');
+  const text=String(value||'').trim();
+  const iso=text.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:[ T].*)?$/);
+  if(iso) {
+    const year=Number(iso[1]),month=Number(iso[2]),day=Number(iso[3]);
+    const test=new Date(Date.UTC(year,month-1,day));
+    return test.getUTCFullYear()===year && test.getUTCMonth()===month-1 && test.getUTCDate()===day
+      ? [year,String(month).padStart(2,'0'),String(day).padStart(2,'0')].join('-') : '';
+  }
+  // Month names are unambiguous, unlike 10/11/2026.
+  if(/^[A-Za-z]{3,12}\s+\d{1,2},?\s+\d{4}$/.test(text)) {
+    const date=new Date(text);
+    if(!isNaN(date.getTime())) return Utilities.formatDate(date,CONFIG.TIMEZONE,'yyyy-MM-dd');
+  }
+  return '';
+}
+function oscTimestampMillis_(value) {
+  if (value instanceof Date && !isNaN(value.getTime())) return value.getTime();
+  const txt=String(value||'').trim();
+  if(!txt)return null;
+  const match=txt.match(/^(\d{4}-\d{1,2}-\d{1,2})(?:[ T](\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)?)?$/i);
+  if(match) {
+    const day=oscDateOnly_(match[1]);if(!day)return null;
+    let hour=Number(match[2]||0),minute=Number(match[3]||0);
+    const ampm=String(match[4]||'').toUpperCase();
+    if(hour>23 || minute>59 || (ampm && (hour<1||hour>12)))return null;
+    if(ampm==='PM' && hour<12)hour+=12;
+    if(ampm==='AM' && hour===12)hour=0;
+    try{return Utilities.parseDate(day+' '+String(hour).padStart(2,'0')+':'+String(minute).padStart(2,'0'),CONFIG.TIMEZONE,'yyyy-MM-dd HH:mm').getTime();}
+    catch(err){return null;}
+  }
+  const date=new Date(txt);return isNaN(date.getTime())?null:date.getTime();
+}
+function oscCompletionBackfillPlan_(){
+  const sheet=getSheet_(),headers=getHeaders_(sheet);
+  const required=['Tracking Number','Timestamp','Completed At','Completion Date','Completion Time Source','Status','Ticket'];
+  const missing=required.filter(function(key){return headers.indexOf(key)<0;});
+  if(missing.length)throw new Error('Missing columns: '+missing.join(', ')+'. Run setupOverhaulColumns first.');
+  const data=sheet.getDataRange().getValues();
+  const index=key=>headers.indexOf(key);
+  const result={scanned:0,completed:0,alreadyTimestamped:0,eligible:0,missingDate:0,unparseableDate:0,beforeSubmission:0,notCompleted:0,items:[],samples:[]};
+  data.slice(1).forEach(function(row,n){
+    if(!row.some(function(v){return v!=='' && v!==null && v!==undefined;}))return;
+    result.scanned++;
+    const completed=/completed/i.test(String(row[index('Status')]||''))||/closed/i.test(String(row[index('Ticket')]||''));
+    if(!completed){result.notCompleted++;return;}
+    result.completed++;
+    if(String(row[index('Completed At')]||'').trim()){result.alreadyTimestamped++;return;}
+    const raw=row[index('Completion Date')];
+    if(raw===''||raw===null||raw===undefined){result.missingDate++;return;}
+    const day=oscDateOnly_(raw);
+    if(!day){result.unparseableDate++;return;}
+    const stamped=Utilities.parseDate(day+' 08:00',CONFIG.TIMEZONE,'yyyy-MM-dd HH:mm');
+    const submitted=oscTimestampMillis_(row[index('Timestamp')]);
+    if(submitted!==null && stamped.getTime()<submitted){
+      result.beforeSubmission++;
+      if(result.samples.length<15)result.samples.push({rowNumber:n+2,id:String(row[index('Tracking Number')]||''),date:day,outcome:'Skipped: 08:00 precedes submission'});
+      return;
+    }
+    result.items.push({rowNumber:n+2,id:String(row[index('Tracking Number')]||''),timestamp:stamped,date:day});
+    result.eligible++;
+    if(result.samples.length<15)result.samples.push({rowNumber:n+2,id:String(row[index('Tracking Number')]||''),date:day,estimate:day+' 08:00',outcome:'Eligible'});
+  });
+  return result;
+}
+function previewHistoricalCompletionBackfill(){
+  const result=oscCompletionBackfillPlan_();
+  const view={success:true,timezone:CONFIG.TIMEZONE,mode:'DRY RUN: no Sheet changes',scanned:result.scanned,completed:result.completed,eligible:result.eligible,alreadyTimestamped:result.alreadyTimestamped,missingDate:result.missingDate,unparseableDate:result.unparseableDate,beforeSubmission:result.beforeSubmission,notCompleted:result.notCompleted,samples:result.samples};
+  Logger.log(JSON.stringify(view,null,2));return view;
+}
+/** One-time manual administrative action; saves a full same-workbook backup first. */
+function applyHistoricalCompletionBackfill(){
+  const lock=LockService.getScriptLock();
+  if(!lock.tryLock(30000))throw new Error('Another operation is running. Retry when idle.');
+  try{
+    const plan=oscCompletionBackfillPlan_();
+    if(!plan.eligible)return {success:true,changed:0,reason:'No eligible rows. Existing timestamps retained.'};
+    const sheet=getSheet_(),book=sheet.getParent(),headers=getHeaders_(sheet);
+    const doneCol=headers.indexOf('Completed At')+1,sourceCol=headers.indexOf('Completion Time Source')+1;
+    const props=PropertiesService.getScriptProperties();
+    let backupName=props.getProperty(OSC_BACKFILL_BACKUP_PROPERTY_);
+    if(!backupName || !book.getSheetByName(backupName)){
+      backupName='MCR Backfill Backup '+Utilities.formatDate(new Date(),CONFIG.TIMEZONE,'yyyyMMdd-HHmmss');
+      const backup=sheet.copyTo(book);
+      backup.setName(backupName);
+      backup.hideSheet();
+      props.setProperty(OSC_BACKFILL_BACKUP_PROPERTY_,backupName);
+    }
+    // Update only the exact eligible cells; preserve other columns, existing times, and formulas.
+    const groups=[];
+    plan.items.forEach(function(item){
+      let group=groups[groups.length-1];
+      if(!group||item.rowNumber!==group[group.length-1].rowNumber+1){group=[];groups.push(group);}
+      group.push(item);
+    });
+    groups.forEach(function(group){
+      const first=group[0].rowNumber;
+      sheet.getRange(first,doneCol,group.length,1).setValues(group.map(function(x){return [x.timestamp];}));
+      sheet.getRange(first,sourceCol,group.length,1).setValues(group.map(function(){return [OSC_BACKFILL_SOURCE_];}));
+      sheet.getRange(first,doneCol,group.length,1).setNumberFormat('yyyy-mm-dd hh:mm');
+    });
+    SpreadsheetApp.flush();
+    const outcome={success:true,changed:plan.eligible,backup:backupName,timezone:CONFIG.TIMEZONE,source:OSC_BACKFILL_SOURCE_,skippedEarlierThanSubmission:plan.beforeSubmission};
+    Logger.log(JSON.stringify(outcome));return outcome;
+  }finally{lock.releaseLock();}
+}
+
+/****************************************************
+ * v1.7.2 — Efficiency statistics: one compact server aggregation.
+ * Reporting page remains separate and supports the printable PDF.
+ ****************************************************/
+function getEfficiencyStatistics_(params){
+  params=params||{};
+  const period=String(params.period||'all');
+  const now=new Date(),today=Utilities.formatDate(now,CONFIG.TIMEZONE,'yyyy-MM-dd');
+  let from='',to=today;
+  if(period==='year')from=today.substring(0,4)+'-01-01';
+  if(period==='month')from=today.substring(0,7)+'-01';
+  if(period==='90days')from=Utilities.formatDate(new Date(now.getTime()-89*86400000),CONFIG.TIMEZONE,'yyyy-MM-dd');
+  if(period==='custom'){
+    from=String(params.from||'');to=String(params.to||today);
+    if((from&&!/^\d{4}-\d{2}-\d{2}$/.test(from))||(to&&!/^\d{4}-\d{2}-\d{2}$/.test(to)))throw new Error('Use YYYY-MM-DD dates.');
+  }
+  if(period==='all'){from='';to='';}
+  const all=oscAllCompactRows_();
+  const active=all.filter(function(r){return !r.isArchived;});
+  const rows=active.filter(function(r){const d=oscDateOnly_(r.Timestamp);return d&&(!from||d>=from)&&(!to||d<=to);});
+  const keyed=function(map,key){key=String(key||'Unspecified').trim()||'Unspecified';return map[key]||(map[key]={name:key,total:0,completed:0,open:0,overdue:0,onTime:0,dueSamples:0,turnaroundSum:0,turnaroundSamples:0});};
+  const staff=Object.create(null),office=Object.create(null),status=Object.create(null),types=Object.create(null),monthly=Object.create(null),monthlyComplete=Object.create(null);
+  const totals={requests:rows.length,completed:0,open:0,overdue:0,unassigned:0,awaitingReview:0,onTime:0,onTimeSamples:0,withCompletionTime:0,estimatedCompletion:0,exactOrUnspecified:0,missingCompletion:0,receivedSamples:0,receivedSum:0,assignmentSamples:0,assignmentSum:0,turnaroundSamples:0,turnaroundSum:0,actualTurnaroundSamples:0,actualTurnaroundSum:0,processingSamples:0,processingSum:0,eventSamples:0,eventDaysSum:0,backlogSamples:0,backlogHoursSum:0};
+  rows.forEach(function(r){
+    const isDone=r.isCompleted,ss=keyed(staff,r.Assigned||'Unassigned'),oo=keyed(office,r.Office||'Unspecified');
+    ss.total++;oo.total++;
+    const st=String(r.Status||r.Ticket||'Unspecified');status[st]=(status[st]||0)+1;
+    const ty=String(r['Request Type']||'Unspecified');types[ty]=(types[ty]||0)+1;
+    const month=oscDateOnly_(r.Timestamp).slice(0,7);monthly[month]=(monthly[month]||0)+1;
+    const submitted=oscTimestampMillis_(r.Timestamp),received=oscTimestampMillis_(r['Received At']),assigned=oscTimestampMillis_(r['First Assigned At']);
+    const completed=oscTimestampMillis_(r['Completed At']);
+    const realSource=String(r['Completion Time Source']||'');
+    const estimated=/estimated/i.test(realSource);
+    if(isDone){
+      totals.completed++;ss.completed++;oo.completed++;
+      if(completed!==null){
+        totals.withCompletionTime++;
+        if(estimated)totals.estimatedCompletion++;else totals.exactOrUnspecified++;
+        const cm=oscDateOnly_(r['Completed At']).slice(0,7);monthlyComplete[cm]=(monthlyComplete[cm]||0)+1;
+      }else totals.missingCompletion++;
+    }else{
+      totals.open++;ss.open++;oo.open++;
+      if(r.isOverdue){totals.overdue++;ss.overdue++;oo.overdue++;}
+      if(r.isUnassigned)totals.unassigned++;
+      if(/review|revision/i.test(st))totals.awaitingReview++;
+      if(submitted!==null){totals.backlogSamples++;totals.backlogHoursSum+=Math.max(0,(Date.now()-submitted)/36e5);}
+    }
+    if(submitted!==null && received!==null && received>=submitted){totals.receivedSamples++;totals.receivedSum+=(received-submitted)/36e5;}
+    if(submitted!==null && assigned!==null && assigned>=submitted){totals.assignmentSamples++;totals.assignmentSum+=(assigned-submitted)/36e5;}
+    if(isDone && submitted!==null && completed!==null && completed>=submitted){
+      const d=(completed-submitted)/36e5;
+      totals.turnaroundSamples++;totals.turnaroundSum+=d;
+      ss.turnaroundSamples++;ss.turnaroundSum+=d;
+      if(!estimated){totals.actualTurnaroundSamples++;totals.actualTurnaroundSum+=d;}
+    }
+    if(isDone && received!==null && completed!==null && completed>=received){totals.processingSamples++;totals.processingSum+=(completed-received)/36e5;}
+    const due=oscDateOnly_(r['Date Needed']),doneDay=oscDateOnly_(r['Completed At']||r['Completion Date']);
+    if(isDone&&due&&doneDay){totals.onTimeSamples++;ss.dueSamples++;oo.dueSamples++;if(doneDay<=due){totals.onTime++;ss.onTime++;oo.onTime++;}}
+    const start=oscDateOnly_(r['Start Date']),end=oscDateOnly_(r['End Date']);
+    if(start&&end&&end>=start){const delta=(oscTimestampMillis_(end)-oscTimestampMillis_(start))/86400000;
+      if(Number.isFinite(delta)&&delta>=0){totals.eventDaysSum+=Math.round(delta)+1;totals.eventSamples++;}}
+  });
+  function ranked(obj){return Object.values(obj).sort(function(a,b){return b.total-a.total||a.name.localeCompare(b.name)}).slice(0,40);}
+  return{success:true,version:'1.7.2',period:period,from:from,to:to,counts:totals,
+    staff:ranked(staff),offices:ranked(office),
+    statuses:Object.keys(status).map(function(k){return{name:k,count:status[k]};}).sort(function(a,b){return b.count-a.count;}).slice(0,20),
+    types:Object.keys(types).map(function(k){return{name:k,count:types[k]};}).sort(function(a,b){return b.count-a.count;}).slice(0,20),
+    trend:Object.keys(monthly).sort().map(function(k){return{month:k,received:monthly[k],completed:monthlyComplete[k]||0};}),
+    currentBacklog:active.filter(function(r){return !r.isCompleted;}).length,
+    archived:all.length-active.length,
+    dataNote:'Estimated completion times are backfilled at 08:00 on recorded completion dates; they are not observed work completion times.'};
+}
+
 const MONITORING_CONFIG = {
   SPREADSHEET_ID: '1z3iOYk_ODNrrlyZXKCwNk1i14OIFmYHbV2fgsv2-r-I',
   TAB_NAME: 'Post Monitoring Log',

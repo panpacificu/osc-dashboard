@@ -1,0 +1,38 @@
+/* v1.7.2 Statistics: compact, readable performance dashboard */
+.visually-hidden{position:absolute!important;height:1px;width:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
+.oh-period{width:154px;min-height:40px}
+.oh-date-compact{width:150px;min-height:40px}
+.oh-stats-status{font-size:11px;color:#71839a;text-align:right;margin:-4px 0 12px;min-height:17px}
+.oh-eff-kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin-bottom:12px}
+.oh-eff-card{border:1px solid #e1e9f1;background:#fff;border-radius:14px;padding:17px;min-width:0;box-shadow:0 5px 17px #203a5708}
+.oh-eff-card .label{display:block;font-size:11px;color:#697e97;font-weight:750;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.oh-eff-card strong{display:block;font-size:29px;font-weight:850;color:#17345b;letter-spacing:-.055em;line-height:1.18;margin:8px 0 2px}
+.oh-eff-card small{font-size:10px;color:#7c8da3;display:block;line-height:1.4;min-height:14px}
+.oh-eff-card[data-tone="positive"] strong{color:#128064}.oh-eff-card[data-tone="danger"] strong{color:#be5258}
+.oh-eff-duration{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:17px}
+.oh-eff-duration .oh-eff-card{background:#fbfdff;box-shadow:none;padding:13px 16px}
+.oh-eff-duration .oh-eff-card strong{font-size:20px;margin:5px 0 1px}
+.oh-eff-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}
+.oh-eff-wide{grid-column:1/-1}
+.oh-eff-grid .oh-panel-header{padding:15px 19px}
+.oh-eff-grid .oh-panel-header h2{font-size:14px}
+.oh-eff-grid .oh-section{padding:16px 19px}
+.oh-eff-table th{font-size:10px;padding:11px 18px}
+.oh-eff-table td{padding:11px 18px;font-size:12px}
+.oh-eff-table td:not(:first-child){font-variant-numeric:tabular-nums}
+.oh-eff-table td:first-child{font-weight:700;color:#2f4b70}
+.oh-eff-table .oh-empty-row{text-align:center;color:#8093aa;font-weight:400}
+.oh-eff-meter{display:flex;align-items:center;gap:8px;font-weight:750}
+.oh-eff-meter .bar{background:#e5edf6;height:6px;border-radius:8px;overflow:hidden;width:85px;max-width:100%}
+.oh-eff-meter .bar b{display:block;background:#3f709c;height:100%;border-radius:8px}
+.oh-eff-trend{display:grid;grid-template-columns:80px 1fr 63px;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid #eff2f6;font-size:12px}
+.oh-eff-trend:last-child{border-bottom:0}
+.oh-eff-track{background:#eaf0f7;border-radius:99px;height:10px;overflow:hidden}.oh-eff-track i{display:block;background:#3d6ca5;height:100%;border-radius:99px}
+.oh-eff-trend strong{text-align:right;font-variant-numeric:tabular-nums}
+.oh-eff-notes{font-size:12px;color:#667b92;line-height:1.65}
+.oh-eff-notes b{color:#294566}
+.oh-eff-settings{margin-top:17px}.oh-field-label{display:block;font-size:11px;font-weight:700;color:#60768f;margin-bottom:6px}
+@media(max-width:1100px){.oh-eff-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}.oh-eff-duration{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:680px){.oh-eff-kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.oh-eff-card{padding:12px}.oh-eff-card strong{font-size:25px}.oh-eff-grid{grid-template-columns:1fr}.oh-eff-wide{grid-column:1}.oh-eff-table{min-width:600px}.oh-eff-duration{gap:8px}.oh-eff-duration .oh-eff-card strong{font-size:18px}.oh-date-compact{width:140px}.oh-stats-status{text-align:left}}
+#customRange[hidden]{display:none!important}
+@media(max-width:680px){.oh-eff-settings .oh-report-columns{grid-template-columns:1fr}}

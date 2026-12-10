@@ -10,7 +10,7 @@ const GROUPS={
  schedule:['Start Date','End Date','Start Time','End Time','Where','Date Needed'],
  creative:['Size/Dimensions','Design Peg/Reference','Proposal','Assets Drive Link','Caption','Remarks','Facebook Post Links'],
  management:['Assigned','Ticket','Status','Project Link','Notes','Confirmation Email','Deliverable(s) Email','Close Email','Completion Date'],
- audit:['Tracking Number','Timestamp','First Assigned At','Received At','Completed At','Last Updated At','Archived']
+ audit:['Tracking Number','Timestamp','First Assigned At','Received At','Completed At','Completion Time Source','Last Updated At','Archived']
 };
 const SYSTEM=new Set([...GROUPS.audit,'Facebook Post Links','Completion Date']);
 // Completion Date remains editable for legacy compatibility, but precise Completed At stays immutable.
@@ -25,7 +25,7 @@ const OPTIONS={
 };
 const DATES=new Set(['Start Date','End Date','Date Needed','Completion Date']);
 const LONG=new Set(['Description','Caption','Remarks','Notes','Design Peg/Reference','Assets Drive Link','Proposal','Facebook Post Links']);
-const LABELS={'Timestamp':'Submitted at','Received At':'Received / opened at','Completed At':'Completed at','First Assigned At':'First assigned at','Last Updated At':'Last updated at','Tracking Number':'Request ID'};
+const LABELS={'Timestamp':'Submitted at','Received At':'Received / opened at','Completed At':'Completed at','First Assigned At':'First assigned at','Last Updated At':'Last updated at','Completion Time Source':'Completion timestamp type','Tracking Number':'Request ID'};
 function setBusy(state){busy=state;['saveBtn','bottomSave','editBtn','completeBtn','archiveBtn'].forEach(id=>{const el=$(id);if(el)el.disabled=state||!project||(id==='completeBtn'&&(/^(closed)$/i.test(project?.Ticket||'')||/completed/i.test(project?.Status||'')))})}
 function isArchived(p){return /^(yes|true|archived|hidden)$/i.test(String(p.Archived||''))}
 function getTitle(p){return p.Purpose||p['Activity Proposal Title']||p.Request||'Untitled request'}
@@ -41,6 +41,7 @@ function life(){const steps=[['Submitted','Timestamp'],['First assigned','First 
  const metrics=[['Intake → first assignment',hours(project.Timestamp,project['First Assigned At'])],['Intake → received',hours(project.Timestamp,project['Received At'])],['Received → completion',hours(project['Received At'],project['Completed At'])],['Total turnaround',hours(project.Timestamp,project['Completed At'])]];
  let html='<h2>Time & duration</h2>'+metrics.map(([name,value])=>`<div class="oh-metric-line"><span>${esc(name)}</span><strong>${duration(value)}</strong></div>`).join('');
  const eventDays=days(project['Start Date'],project['End Date']);html+=`<div class="oh-metric-line"><span>Event length</span><strong>${eventDays===null?'Not available':eventDays+' calendar day'+(eventDays===1?'':'s')}</strong></div>`;
+ if(/estimated/i.test(String(project['Completion Time Source']||''))) html+='<div class="oh-caution">Completion at 8:00 AM is an estimate based on the recorded completion date, not an observed completion time.</div>';
  $('timings').innerHTML=html;
 }
 function render(){if(!project)return;$('crumbId').textContent=project['Tracking Number']||`Row ${row}`;$('projectId').textContent=project['Tracking Number']||`REQUEST ROW ${row}`;$('projectTitle').textContent=getTitle(project);$('projectMeta').textContent=[project['First Name'],project['Last Name']].filter(Boolean).join(' ')+' · '+(project.Office||'Unspecified office');$('projectStatus').textContent=project.Status||project.Ticket||'Pending';$('projectStatus').className='oh-tag '+statusClass(project.Status);$('archiveBtn').textContent=isArchived(project)?'Restore request':'Archive request';$('completeBtn').disabled=busy||/^(closed)$/i.test(project.Ticket)||/completed/i.test(project.Status);$('archiveBtn').disabled=busy;
