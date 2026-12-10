@@ -1,0 +1,5 @@
+v1.7.1.1 — Priority Inbox Compact Rows — December 10, 2026
+- Replace three-column cards with a vertical list of full-width rows.
+- Show status, title, ID + office, due date, assignee, and project arrow.
+- Reduce row height and spacing; mobile list no horizontal scroll.
+- Frontend-only. No Apps Script or Google Sheet updates.

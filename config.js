@@ -6,11 +6,12 @@
 window.OSC_DASHBOARD_CONFIG = {
   API_URL: 'https://script.google.com/macros/s/AKfycbx95aSPGw_UHjT6zgXaJ515rG4Su4l4gjAuZl0qkf3keOBop7AmRdTtcphkbjMpVa2iiA/exec',
 
-  APP_VERSION: 'v1.7.1',
+  APP_VERSION: 'v1.7.1.1',
 
-  LAST_UPDATED: 'December 10, 2026 — Compact UI and top notifications',
+  LAST_UPDATED: 'December 10, 2026 — Priority inbox compact rows',
 
   CHANGELOG: [
+    {version:'v1.7.1.1',date:'December 10, 2026',title:'Priority Inbox Full-width Rows',changes:['Replaced the three-column Priority Inbox cards with a compact vertical list.','Kept urgency badge, request title, ID, office, due date, and assignee.','Removed horizontal swiping on mobile and added a compact stacked row layout.','No backend or request-data changes.']},
     {version:'v1.7.1',date:'December 10, 2026',title:'Compact UI and Dismissible Notices',changes:['Dashboard heading simplified to Requests.','Removed redundant helper text in dashboard, project, statistics and report sections.','Added a dismissible hanging priority-status notice.','Preserved rowed Priority Inbox, with horizontal scrolling on small screens.','No changes to the request backend, form or tracker.']},
     {version:'v1.7.0',date:'December 10, 2026',title:'OSC Workspace Overhaul',changes:['Priority-first dashboard with paginated request list.','Full-page project details and editable submitted fields.','First assigned, received, completed and updated timestamps captured on transition.','Separate report builder with PDF print and CSV export.','Secondary tools accessible through floating workspace menu.']},
     {version:'v1.6.4.2',date:'November 17, 2026',title:'Live 17-SDG Save Compatibility Check',changes:['Tagging Desk confirms the active Apps Script deployment supports 17 SDGs before saving more than five.','Displays a clear backend update warning when the active deployment is old.','Verifies all selected SDGs were written across columns E–I and O.','Keeps the persistent queue, Facebook preview, titles, Core Values, and database intact.']},

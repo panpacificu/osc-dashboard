@@ -60,3 +60,100 @@
 .oh-toast{bottom:auto;top:62px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:16px;max-width:min(530px,calc(100vw - 30px));width:max-content;padding:11px 12px 11px 16px}
 .oh-toast-close{background:transparent;color:inherit;border:0;border-radius:6px;padding:0 4px;font-size:20px;cursor:pointer;line-height:1}
 .oh-toast-close:hover,.oh-toast-close:focus-visible{background:#ffffff25}
+
+
+/* v1.7.1.1 — Priority inbox is a real vertical list, NEVER a card grid.
+   Deliberately placed after v1.7.1 mobile horizontal-scroll overrides. */
+.oh-attention {
+  display: flex;
+  flex-direction: column;
+  overflow: visible;
+  gap: 0;
+  padding: 2px 0;
+  scroll-snap-type: none;
+}
+.oh-attention-item {
+  display: grid;
+  grid-template-columns: 118px minmax(0, 1fr) 133px 165px 16px;
+  align-items: center;
+  column-gap: 14px;
+  flex: none;
+  width: 100%;
+  min-height: 60px;
+  padding: 10px 21px;
+  margin: 0;
+  border: 0;
+  border-bottom: 1px solid #edf1f6;
+  border-radius: 0;
+  background: #fff;
+  color: inherit;
+  text-decoration: none;
+  scroll-snap-align: none;
+  transition: background-color .15s ease;
+}
+.oh-attention-item:last-child { border-bottom: 0; }
+.oh-attention-item:hover { background: #f5f8fd; border-color: #edf1f6; text-decoration: none; }
+.oh-attention-item:focus-visible { outline: 2px solid #547bae; outline-offset: -3px; background: #f4f8fe; }
+.oh-attention-item .oh-priority-status { justify-self: start; white-space: nowrap; }
+.oh-priority-main { display: flex; flex-direction: column; min-width: 0; gap: 3px; }
+.oh-attention-item .oh-priority-title {
+  font-size: 12.5px;
+  line-height: 1.3;
+  font-weight: 750;
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  -webkit-line-clamp: unset;
+}
+.oh-attention-item .oh-priority-sub {
+  min-width: 0;
+  color: #8292a6;
+  font-size: 10.5px;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.oh-priority-due, .oh-priority-owner {
+  font-size: 11.5px;
+  color: #62768d;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.oh-priority-owner { color: #4d6380; }
+.oh-priority-arrow { justify-self: end; color: #6480a3; font-size: 21px; line-height: 1; }
+.oh-attention > .oh-empty { width: 100%; min-width: 0; padding: 18px; }
+
+/* A compact, stacked mobile row without sideways scrolling. */
+@media (max-width: 880px) {
+  .oh-attention { display: flex; flex-direction: column; overflow: visible; padding: 0; gap: 0; }
+  .oh-attention-item {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'main arrow'
+      'status status'
+      'due owner';
+    row-gap: 6px;
+    column-gap: 8px;
+    padding: 11px 15px;
+    min-height: 0;
+    width: 100%;
+    flex: none;
+    border-radius: 0;
+  }
+  .oh-priority-main { grid-area: main; }
+  .oh-priority-status { grid-area: status; }
+  .oh-priority-due { grid-area: due; }
+  .oh-priority-owner { grid-area: owner; justify-self: end; max-width: 46vw; }
+  .oh-priority-arrow { grid-area: arrow; }
+  .oh-attention-item .oh-priority-title { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+}
+@media (max-width: 480px) {
+  .oh-attention-item { padding: 10px 12px; row-gap: 5px; }
+  .oh-priority-due, .oh-priority-owner { font-size: 10.5px; }
+  .oh-attention-item .oh-priority-title { font-size: 12px; }
+}
+@media print { .oh-attention-item { break-inside: avoid; } }

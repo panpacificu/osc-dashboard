@@ -1,4 +1,4 @@
-/* OSC v1.7.0 — paginated, priority-first dashboard */
+/* OSC v1.7.1.1 — compact full-width priority rows */
 (()=>{'use strict';
 const {call,esc,href,date,displayDate,statusClass,toast}=OSC,$=id=>document.getElementById(id);
 const state={view:'action',search:'',status:'',assigned:'',page:1,limit:40,totalPages:1,busy:false,serial:0,summary:null};
@@ -21,9 +21,25 @@ function notice(s){
  label.textContent=parts.join(' · ');bar.hidden=false;
 }
 function renderKpis(s){notice(s);[['kpiUnassigned','unassigned'],['kpiOverdue','overdue'],['kpiReview','review'],['kpiOpen','open'],['kpiComplete','completed']].forEach(([id,key])=>$(id).textContent=Number(s[key]||0).toLocaleString());}
-function renderAttention(rows){const el=$('attentionGrid');$('priorityTotal').textContent=rows.length?`${rows.length} highlighted`:'All clear';
- if(!rows.length){el.innerHTML='<div class="oh-empty">Nothing urgent right now. Check the full request list below.</div>';return}
- el.innerHTML=rows.map(r=>{const p=priority(r);return `<a class="oh-attention-item" href="${href(r)}"><span class="oh-tag ${p.tone}">${esc(p.label)}</span><strong>${esc(r.title||'Untitled request')}</strong><small>${esc(r.id||'No ID')} · ${esc(r.office||'No office')}</small><small>Due ${esc(displayDate(r.dateNeeded))} · ${esc(r.assigned||'Unassigned')}</small></a>`}).join('');}
+function renderAttention(rows){
+ const el=$('attentionGrid');
+ $('priorityTotal').textContent=rows.length?`${rows.length} highlighted`:'All clear';
+ if(!rows.length){el.innerHTML='<div class="oh-empty">No priority requests.</div>';return}
+ // One complete-width row per priority request, rather than a multi-column card grid.
+ el.innerHTML=rows.map(r=>{
+  const p=priority(r),title=r.title||'Untitled request';
+  const due=r.dateNeeded?'Due '+displayDate(r.dateNeeded):'No due date';
+  const owner=r.assigned||'Unassigned';
+  const id=r.id||'No ID',office=r.office||'No office';
+  return `<a class="oh-attention-item" href="${href(r)}" aria-label="Open ${esc(id)}: ${esc(title)}">
+   <span class="oh-tag ${p.tone} oh-priority-status">${esc(p.label)}</span>
+   <span class="oh-priority-main"><strong class="oh-priority-title" title="${esc(title)}">${esc(title)}</strong><small class="oh-priority-sub" title="${esc(office)}">${esc(id)} · ${esc(office)}</small></span>
+   <span class="oh-priority-due">${esc(due)}</span>
+   <span class="oh-priority-owner" title="${esc(owner)}">${esc(owner)}</span>
+   <span class="oh-priority-arrow" aria-hidden="true">›</span>
+  </a>`;
+ }).join('');
+}
 function renderTable(items){const tbody=$('requestRows');if(!items.length){tbody.innerHTML='<tr><td class="oh-empty" colspan="7">No matching requests in this view.</td></tr>';return}
  tbody.innerHTML=items.map(r=>{const p=priority(r);return `<tr class="${String(r.requesterType).toLowerCase()==='student'?'student':''}"><td><span class="oh-id">${esc(r.id||`Row ${r.rowNumber}`)}</span><a class="oh-title-link" href="${href(r)}" title="${esc(r.title)}">${esc(r.title||'Untitled request')}</a><span class="oh-minor">${esc(r.requestType||'OSC request')}</span></td><td><span class="oh-tag ${p.tone}">${esc(p.label)}</span></td><td>${esc(r.office||'—')}<span class="oh-minor">${esc(r.requester||'—')}</span></td><td><span class="oh-date">${esc(displayDate(r.dateNeeded))}</span></td><td>${esc(r.assigned||'Not assigned')}</td><td><span class="oh-tag ${statusClass(r.status)}">${esc(r.status||r.ticket||'Pending')}</span></td><td><a class="oh-row-link" href="${href(r)}">Open ↗</a></td></tr>`}).join('')}
 function setBusy(b){state.busy=b;$('reloadBtn').disabled=b;if(b){$('nextPage').disabled=true;$('prevPage').disabled=true}if(b)$('requestRows').innerHTML='<tr><td colspan="7" class="oh-empty">Loading the latest request list…</td></tr>'}
