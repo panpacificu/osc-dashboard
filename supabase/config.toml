@@ -1,0 +1,4 @@
+[functions.osc-api]
+# This function handles THREE auth modes internally: staff JWT, private Sheet bridge, and
+# single-use review links. Do not create a no-auth bypass for any additional route.
+verify_jwt = false

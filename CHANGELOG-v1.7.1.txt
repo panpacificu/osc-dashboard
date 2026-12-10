@@ -1,7 +1,0 @@
-OSC Workspace v1.7.1 — Compact UI
-- Dashboard heading: Requests
-- Shorter section/card text
-- Persistent dismissible top priority notice
-- Dismissible top save/error toasts
-- Priority Inbox kept in rows, swipeable on mobile
-- No backend or data changes

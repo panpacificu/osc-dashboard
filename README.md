@@ -1,30 +1,18 @@
-# OSC Workspace v1.7.2 — Efficiency Statistics + Completion Date Backfill
+# OSC Workspace v2.0.4 — Complete first-install package
 
-Built on the v1.7.1.1 compact Priority Inbox release. Full GitHub Pages repository plus one updated Dashboard Apps Script source file.
+**Install v2.0.4 directly from v1.7.x.** Skip v2.0.0–v2.0.3. A single combined codebase with three database migrations, one Supabase Edge Function, Dashboard Apps Script bridge, and GitHub frontend.
 
-## What's new
+**START HERE:** [`docs/INSTALL.md`](docs/INSTALL.md).
 
-- Rebuilt `statistics.html` to prioritize measurable operational performance without long explanatory copy.
-- One compact backend request, `getEfficiencyStatistics`, powers staff/office counts, completed work per employee, open work, on-time delivery, request types, monthly trend, and turnaround metrics.
-- Period filters for all time, this year, this month, last 90 days, and a custom date range (based on request submission date).
-- Added an **estimated completion timestamp** workflow for historical completed records with a recorded date but no exact time. Estimates use **08:00 in Asia/Manila**, never overwrite existing `Completed At`, and carry provenance in new `Completion Time Source` column.
-- One-time administrator-only functions `previewHistoricalCompletionBackfill` (read-only) and `applyHistoricalCompletionBackfill` (copies hidden backup first). Stops when an estimate would occur before the submission timestamp.
-- Updated reports with per-employee completed tasks, completed requests per office, estimated-vs-non-estimated turnaround comparisons, expanded data-quality notes and printable A4 PDF export through the browser.
-- Project pages display the provenance warning for estimated completion timestamps.
-- Retains the existing Request Form, Tracker, MCR workflows, compact Priority Inbox, floating tools, Facebook post monitoring, SDG Tagging and Meta CSV Import.
+## Included
+- Supabase main request database + Google Sheets synchronized mirror (existing separate Form still submits to Google Sheets).
+- **Receive Request staff dropdown** with four OSC staff choices (configurable via `OSC_STAFF_NAMES`).
+- An exact Received At timestamp and one Google Apps Script receipt-email job created in the same database transaction.
+- Only Google Apps Script `MailApp` emails: receipt, link-only deliverables, completed notice, optional staff feedback. **No Resend and no file storage.**
+- Requester Approved / For Revision flow with Google Chat webhook alerts and staff completion action.
+- Statistics including requests, completed office requests, staff accomplishments and monthly selection; PDF via print.
+- Compact Requests interface, existing Facebook/SDG tools retained.
 
-## Installation
+The **MCR Form's initial-submission confirmation email and Chat webhook automation is planned for a later, separate Form release**. No changes to the Form or Tracker projects are included.
 
-Read **`INSTALL-v1.7.2.md`** in full. **Back up and dry-run before applying the migration.** Keep your working `config.js` URL and restore the actual MCR spreadsheet ID in Dashboard.gs. Use the **existing** Apps Script web app deployment — New version, not New deployment.
-
-## Testing status
-
-- JavaScript syntax validated for the new Apps Script and browser modules.
-- Simulated backfill tested: eligible, already-timestamped, invalid/earlier-than-submission, backup creation, re-run idempotence, 08:00 PHT.
-- Statistics dashboard tested at desktop and mobile sizes with simulated data, without horizontal document overflow.
-- Reports tested in the browser and printed to sample A4 PDF.
-- Not tested against production: no live GitHub, Apps Script, or MCR Sheet changes were made.
-
-## Notes on accuracy
-
-Historical `08:00 AM` values are **assumptions for reporting**, not evidence of when a request was actually completed. This release deliberately preserves that distinction. Event-duration and request-turnaround averages refer to different quantities. Completion rates by staff measure request counts, not hours of effort.
+**Security:** The no-login direct-entry mode is for isolated, access-controlled staging only until both site and API have an OSC-only access gateway. Never assume a GitHub Pages URL is private. Nothing in the ZIP is deployed automatically.

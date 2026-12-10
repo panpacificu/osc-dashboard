@@ -1,0 +1,16 @@
+import {gate,initChrome,call,esc,fmt,flash,monthNow,duration} from './v2-core.js';
+const $=id=>document.getElementById(id);let state=null;
+const num=v=>Number(v||0).toLocaleString('en-PH');const perc=v=>v==null?'—':v.toFixed(1)+'%';
+function kpi(name,value){return `<div class="kpi"><label>${esc(name)}</label><strong>${esc(value)}</strong></div>`}
+function bars(rows,key,max=10){if(!rows||!rows.length)return'<div class="empty">No data for the chosen month.</div>';const vals=rows.slice(0,max),maximum=Math.max(1,...vals.map(r=>Number(r[key])||0));return `<div class="bars">${vals.map(r=>`<div class="barrow"><span title="${esc(r.name||r.day)}">${esc(r.name||r.day)}</span><div class="track"><i style="width:${(Number(r[key]||0)/maximum*100).toFixed(1)}%"></i></div><strong>${num(r[key])}</strong></div>`).join('')}</div>`}
+function draw(d){state=d;const s=d.summary;$('reportMonth').textContent=d.month;$('metrics').innerHTML=[kpi('Total Requests',num(s.totalRequests)),kpi('Received this month',num(s.receivedMonth)),kpi('Completed this month',num(s.completedMonth)),kpi('Open Now',num(s.openNow)),kpi('Overdue',num(s.overdueNow)),kpi('Awaiting Review',num(s.awaitingReview))].join('');
+ $('durationMetrics').innerHTML=[kpi('Average Receive → Complete',duration(s.averageProcessingHours)),kpi('On-Time Completion',perc(s.onTimePct)),kpi('Unassigned',num(s.unassignedNow)),kpi('Approved for Final',num(s.approvedForFinal)),kpi('Revision Requested',num(s.revision)),kpi('Avg. Event Duration',s.averageEventDays==null?'—':s.averageEventDays.toFixed(1)+' days')].join('');
+ $('staffRows').innerHTML=d.staff.length?d.staff.map(r=>`<tr><td>${esc(r.name)}</td><td><strong>${num(r.completed)}</strong></td><td>${duration(r.avgSamples?r.avgSum/r.avgSamples/3600000:null)}</td></tr>`).join(''):'<tr><td colspan="3" class="empty">No completed tasks in this month.</td></tr>';
+ $('officeRows').innerHTML=d.offices.length?d.offices.map(r=>`<tr><td>${esc(r.name)}</td><td><strong>${num(r.completed)}</strong></td></tr>`).join(''):'<tr><td colspan="2" class="empty">No completed requests this month.</td></tr>';
+ $('dailyBars').innerHTML=bars(d.days.map(x=>({name:x.day.slice(-2),count:x.count})),'count',31);
+ $('typeBars').innerHTML=bars(d.types,'count',10);
+ $('generated').textContent=new Intl.DateTimeFormat('en-PH',{timeZone:'Asia/Manila',dateStyle:'long',timeStyle:'short'}).format(new Date());
+ if($('reportDetails')){$('reportDetails').innerHTML=d.completedDetails.length?d.completedDetails.map(x=>`<tr><td>${esc(x.rid)}</td><td>${esc(x.office||'—')}</td><td>${esc(x.assigned_to||'—')}</td><td>${fmt(x.received_at)}</td><td>${fmt(x.completed_at)}</td></tr>`).join(''):'<tr><td colspan="5" class="empty">No completions this month.</td></tr>'}
+}
+async function load(){try{$('loadStats').disabled=true;const d=await call('stats',{month:$('month').value});draw(d)}catch(e){flash(e.message,'error')}finally{$('loadStats').disabled=false}}
+window.addEventListener('DOMContentLoaded',async()=>{initChrome();if(!await gate())return;const params=new URLSearchParams(location.search);$('month').value=params.get('month')||monthNow();$('loadStats').onclick=load;$('month').onchange=load;$('printReport')?.addEventListener('click',()=>window.print());$('goReport')?.addEventListener('click',()=>location.href=`reports.html?month=${$('month').value}`);load()});

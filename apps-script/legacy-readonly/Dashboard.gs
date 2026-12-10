@@ -2,7 +2,7 @@
  * OSC REQUEST MANAGEMENT DASHBOARD API
  * Backend: Google Apps Script
  * Frontend: GitHub Pages
- * Version: 1.7.2
+ * Version: 1.7.2 legacy read-only cutover template
  ****************************************************/
 
 const CONFIG = {
@@ -92,6 +92,9 @@ function doGet(e) {
   try {
     const params = e.parameter || {};
     const action = params.action || 'getRequests';
+    if (['updateRequest','markCompleted','archiveRequest','unarchiveRequest','assignRequest','updateStatus'].includes(action)) {
+      return createResponse_({success:false,message:'Request editing moved to Supabase. Open the new OSC Workspace.'},params.callback||'');
+    }
     const callback = params.callback || '';
 
     let result;
@@ -210,6 +213,9 @@ function doPost(e) {
   try {
     const body = JSON.parse(e.postData.contents || '{}');
     const action = body.action || '';
+    if (['updateRequest','markCompleted','archiveRequest','unarchiveRequest','assignRequest','updateStatus'].includes(action)) {
+      return ContentService.createTextOutput(JSON.stringify({success:false,message:'Request editing moved to Supabase.'})).setMimeType(ContentService.MimeType.JSON);
+    }
 
     let result;
 
