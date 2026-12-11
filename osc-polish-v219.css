@@ -1,0 +1,96 @@
+/* OSC Workspace v2.0.19 — PanpacificU glass-lite design layer.
+ * Loaded by osc-brand-v219.js on pages using v2-config.js.
+ * Keep underlying behavior and accessibility unchanged. */
+:root {
+  --osc-green:#356c37;
+  --osc-blue:#294b81;
+  --osc-ink:#172e4a;
+  --osc-glass-border:rgba(255,255,255,.82);
+  --osc-glass-shadow:0 15px 48px rgba(34,61,91,.065),0 2px 10px rgba(34,61,91,.025);
+}
+html { scroll-behavior:smooth; }
+body {
+  background-color:#f2f6f9;
+  background-image: radial-gradient(ellipse 680px 520px at 5% 0%,rgba(60,119,79,.105),transparent 74%),
+    radial-gradient(ellipse 780px 510px at 98% 0%,rgba(51,91,152,.095),transparent 75%),
+    linear-gradient(180deg,#f6f9fb 0%,#f0f5f8 100%);
+  background-attachment:fixed;
+  color:var(--osc-ink);
+}
+/* Universal navbar */
+header:not(.oh-top) {background:rgba(255,255,255,.80);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-bottom:1px solid rgba(203,218,228,.73)}
+.mast {min-height:69px;}
+.mast .brand {gap:12px;font-size:15px;letter-spacing:-.025em;color:var(--osc-ink)}
+.mast .logo,.oh-logo {background:rgba(255,255,255,.91)!important;border:1px solid rgba(212,226,231,.84);box-shadow:0 5px 20px rgba(37,80,70,.07);width:56px!important;height:49px!important;border-radius:13px!important;padding:5px;overflow:hidden;display:grid;place-items:center}
+.osc-nav-brand-img {display:block;width:100%;height:100%;object-fit:contain;mix-blend-mode:multiply}
+.nav a,.oh-nav a {border-radius:10px!important;transition:background .2s, color .2s,transform .2s}
+.nav a.active,.nav a:hover,.oh-nav a[aria-current="page"],.oh-nav a:hover {background:rgba(46,93,81,.09)!important;color:#245c3f!important}
+/* Glass-lite cards: nearly opaque for text legibility. */
+.section,.kpi,.workspace-surface,.workspace-header,.oh-panel,.oh-kpi,.oh-hero,.oh-table-wrap,.login-card {
+  border:1px solid var(--osc-glass-border)!important;
+  background:rgba(255,255,255,.90)!important;
+  box-shadow:var(--osc-glass-shadow)!important;
+  backdrop-filter:blur(11px);-webkit-backdrop-filter:blur(11px);
+}
+.section,.workspace-surface,.workspace-header,.oh-panel {border-radius:17px!important;}
+.kpi,.oh-kpi {border-radius:15px!important;}
+.oh-kpi:hover,.kpi:hover {box-shadow:0 15px 35px rgba(36,74,91,.095)!important}
+.section-header,.oh-panel-header {background:rgba(247,250,251,.66);border-bottom:1px solid #eaf0f4}
+.pagehead h1,.oh-hero h1 {color:#1b3854;letter-spacing:-.035em}
+.section-header h2,.oh-panel-header h2 {color:#23435d;font-weight:800}
+.btn,.oh-btn,.oh-tab,.floatbutton {border-radius:10px!important;transition:transform .18s, box-shadow .18s, background .18s}
+.btn:hover:not(:disabled),.oh-btn:hover:not(:disabled) {transform:translateY(-1px)}
+.btn.primary,.oh-btn.primary,.floatbutton {background:linear-gradient(115deg,#315b94,#296b4d)!important;border-color:transparent!important;color:#fff!important;box-shadow:0 7px 22px rgba(40,93,88,.17)}
+.btn.primary:hover,.oh-btn.primary:hover {box-shadow:0 9px 24px rgba(43,91,100,.25)}
+.input,.select,.textarea,.oh-input,.oh-select {border-color:#d9e5e9!important;background:rgba(255,255,255,.96)!important;border-radius:10px!important}
+.input:focus,.select:focus,.textarea:focus,.oh-input:focus,.oh-select:focus {border-color:#73a497!important;box-shadow:0 0 0 3px rgba(68,143,112,.13)!important}
+.pill.green,.oh-tag.green {background:#e9f6ec;color:#2a7147}
+.pill.amber,.oh-tag.amber {background:#fff3e1;color:#92601c}
+.pill.red,.oh-tag.red {background:#fff0ee;color:#b44944}
+/* Dashboard / request inbox */
+.oh-shell {max-width:1440px}
+.oh-top {padding-top:19px!important;padding-bottom:17px!important}
+.oh-brand {gap:13px!important;text-decoration:none}
+.oh-shell .oh-hero {border-radius:19px 19px 0 0!important;padding:25px 27px;background:linear-gradient(105deg,rgba(255,255,255,.96),rgba(239,248,242,.84))!important}
+.oh-kpis {gap:12px!important}
+.oh-kpi strong {color:#203b65}
+.oh-table tbody tr:hover {background:rgba(228,240,237,.54)}
+.oh-tab.active {background:rgba(42,98,69,.11)!important;color:#245e3b!important}
+.oh-panel {margin-bottom:17px}
+/* Statistics compactness: lots of valuable metrics but little wasted space. */
+.layout {padding-top:23px!important}
+.pagehead {margin-bottom:16px!important}
+.kpis {gap:9px!important;margin-bottom:12px!important}
+.kpi {padding:12px 14px!important;min-height:87px}
+.kpi label {font-size:11px!important;line-height:1.35;margin-bottom:8px!important}
+.kpi strong {font-size:24px!important;line-height:1.1;color:#234a64}
+.section {margin-bottom:13px!important}
+.section-header {padding:12px 16px!important}
+.section-header h2 {font-size:14px!important}
+.section-body {padding:15px 16px!important}
+.two {gap:13px!important}
+.table-wrap td {padding:9px 13px!important}
+.table-wrap th {padding:10px 13px!important}
+.bars {gap:9px!important}
+.barrow {grid-template-columns:145px 1fr 42px;gap:8px}
+/* Progress timeline, deliverable and special pages */
+.osc-workflow-timeline {background:rgba(252,254,253,.88)!important}
+.osc-drive-shortcut {box-shadow:0 4px 12px rgba(30,92,61,.09)}
+/* Friendly loading surface (error states remain visible). */
+.login-wrap.osc-brand-loading-overlay {background:radial-gradient(circle at 40% 10%,#edf7f0,#f3f7fc 70%)}
+.login-card.osc-brand-loading {width:min(360px,calc(100vw - 32px));padding:30px 30px 26px!important;border-radius:23px!important;display:flex;align-items:center;flex-direction:column;justify-content:center;text-align:center;min-height:274px;gap:3px}
+.login-card.osc-brand-loading h1 {font-size:17px;letter-spacing:-.03em;margin:11px 0 6px!important;color:#274765}
+.login-card.osc-brand-loading p {margin:0!important;font-size:12px;color:#74859a}
+.osc-loading-emblem {width:146px;height:146px;position:relative;display:grid;place-items:center;isolation:isolate;animation:osc-float 3.4s ease-in-out infinite}
+.osc-loading-emblem::before {content:'';position:absolute;inset:2px;border:3px solid rgba(57,120,77,.13);border-top-color:#387b4c;border-right-color:#315c9a;border-radius:50%;animation:osc-ring 2.4s linear infinite}
+.osc-loading-emblem::after {content:'';position:absolute;inset:13px;border:1px solid rgba(53,100,149,.12);border-radius:50%;z-index:-1}
+.osc-loading-emblem img {width:100px;height:96px;object-fit:contain;mix-blend-mode:multiply}
+@keyframes osc-ring {to{transform:rotate(360deg)}}
+@keyframes osc-float {50%{transform:translateY(-4px)}}
+@media(max-width:900px){.kpis {grid-template-columns:repeat(3,minmax(0,1fr))!important}.barrow{grid-template-columns:120px 1fr 35px}}
+@media(max-width:650px){.mast .logo,.oh-logo{width:45px!important;height:42px!important}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))!important}.kpi {padding:11px!important}.kpi strong{font-size:22px!important}.oh-shell .oh-hero{padding:17px!important}.pagehead{gap:9px}.section-body{padding:12px!important}.oh-brand>span:last-child>span{display:none}.oh-nav a,.nav a{padding:8px 9px!important;font-size:12px}}
+@media(prefers-reduced-motion:reduce){.osc-loading-emblem,.osc-loading-emblem::before{animation:none!important}html{scroll-behavior:auto}}
+@media print {body{background:#fff!important;background-image:none!important}.section,.kpi,.oh-panel,.oh-kpi,.workspace-surface {box-shadow:none!important;background:#fff!important;backdrop-filter:none!important}}
+/* The loading state is logo-first, not the previous text-first modal. */
+.login-card.osc-brand-loading h1{display:none!important}
+.login-card.osc-brand-loading p{margin-top:10px!important;font-weight:600}
