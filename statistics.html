@@ -1,12 +1,13 @@
-<!doctype html>
+<!DOCTYPE html>
+
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta charset="utf-8"/><meta content="width=device-width,initial-scale=1" name="viewport"/>
 <title>Statistics | OSC Workspace</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-<link href="v2.css?v=2.0.11" rel="stylesheet">
-<script defer src="v2-config.js"></script>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&amp;display=swap" rel="stylesheet"/>
+<link href="v2.css?v=2.0.11" rel="stylesheet"/>
+<script defer="" src="v2-config.js"></script>
 <style>
 .osc-report-filters{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
 .osc-report-filters .select{width:auto;min-width:115px}
@@ -31,37 +32,36 @@
 @media(max-width:850px){.osc-service-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:460px){.osc-service-grid{grid-template-columns:1fr 1fr}.osc-service-metric strong{font-size:21px}}
 </style>
-</head>
-<body>
+<link href="workspace-v217.css?v=2.0.17" rel="stylesheet"/></head>
+<body class="osc-statistics">
 <header><div class="wrap mast"><a class="brand" href="index.html"><span class="logo">OSC</span>Panpacific University</a>
-<nav class="nav"><a href="index.html">Requests</a><a href="statistics.html" class="active">Statistics</a><a href="archived.html">Archived</a></nav></div></header>
-<main class="wrap layout" data-v2-app hidden>
+<nav class="nav"><a href="index.html">Requests</a><a class="active" href="statistics.html">Statistics</a><a href="archived.html">Archived</a><a href="scanner.html">Scanner</a></nav></div></header>
+<main class="wrap layout" data-v2-app="" hidden="">
 <div class="pagehead"><h1>Statistics</h1><div class="osc-report-filters">
-<select class="select" id="year" aria-label="Reporting year"></select>
-<select class="select" id="period" aria-label="Reporting period"><option value="year">Full Year</option><option value="quarter">Quarter</option><option value="month">Month</option></select>
-<select class="select" id="quarter" aria-label="Quarter" hidden><option value="1">Q1 · Jan–Mar</option><option value="2">Q2 · Apr–Jun</option><option value="3">Q3 · Jul–Sep</option><option value="4">Q4 · Oct–Dec</option></select>
-<select class="select" id="month" aria-label="Reporting month" hidden></select>
+<select aria-label="Reporting year" class="select" id="year"></select>
+<select aria-label="Reporting period" class="select" id="period"><option value="year">Full Year</option><option value="quarter">Quarter</option><option value="month">Month</option></select>
+<select aria-label="Quarter" class="select" hidden="" id="quarter"><option value="1">Q1 · Jan–Mar</option><option value="2">Q2 · Apr–Jun</option><option value="3">Q3 · Jul–Sep</option><option value="4">Q4 · Oct–Dec</option></select>
+<select aria-label="Reporting month" class="select" hidden="" id="month"></select>
 <button class="btn" id="loadStats">Refresh</button><button class="btn primary" id="goReport">Monthly report ↗</button>
 </div></div>
-<p class="small muted" style="margin:0 0 18px">Showing <strong id="reportPeriod">Full Year</strong>. Requests are counted by submission date; completions by completion date. Times are in Philippine time.</p>
+<p class="small muted" style="margin:0 0 18px">Showing <strong id="reportPeriod">Full Year</strong>. Requests are counted by submission date; completions by completion date. Times are in Philippine time.</p><section aria-labelledby="formControlTitle" class="section" id="formSection"><div class="section-header"><h2 id="formControlTitle">Request Form availability</h2><span class="pill" id="formControlStatus">Checking…</span><p class="small muted">OSC staff can open or close intake without a separate administrator login.</p></div><div class="osc-form-config"><div class="control-row osc-control-inline"><label class="small" for="formEnabled" style="font-weight:700">Accept new requests</label><input disabled="" id="formEnabled" type="checkbox"/><button class="btn primary" disabled="" id="saveForm">Save form availability</button></div><label class="small" for="closedMessage" style="font-weight:700">Message shown when closed</label><textarea class="textarea" disabled="" id="closedMessage" rows="3"></textarea><p class="osc-hint" id="formControlMessage">Staff form controls are available for this workspace. The Supabase emergency switch must also be enabled.</p></div></section>
 <div class="print-caption print-only">OSC performance report · Period: <strong id="reportMonth"></strong> · Generated: <span id="generated"></span></div>
-<div class="kpis" id="metrics"></div><p class="small muted" id="statsUndatedNote" hidden></p><div class="kpis" id="durationMetrics"></div>
-
+<div class="kpis" id="metrics"></div><p class="small muted" hidden="" id="statsUndatedNote"></p><div class="kpis" id="durationMetrics"></div>
 <!-- Separate, authoritative SERVICE ROWS. Existing ticket statistics above remain untouched. -->
-<section class="section" id="serviceSection" aria-labelledby="serviceHeading">
-<div class="section-header"><div><h2 id="serviceHeading">Service-level performance</h2><span class="small muted">Google Sheet master + new live requests</span></div><button type="button" class="btn mini" id="refreshServiceStats">Refresh services</button></div>
+<section aria-labelledby="serviceHeading" class="section" id="serviceSection">
+<div class="section-header"><div><h2 id="serviceHeading">Service-level performance</h2><span class="small muted">Google Sheet master + new live requests</span></div><button class="btn mini" id="refreshServiceStats" type="button">Refresh services</button></div>
 <div class="section-body">
 <p class="osc-service-intro">Counts are individual form-response rows, which can include several services under the same request ID. This section uses the Year / Quarter / Month filters at the top. It is separate from the unique-ticket measures above.</p>
 <p class="osc-service-note" id="serviceStatus" role="status">Waiting for the statistics session…</p>
 <div class="section-header" style="padding:12px 0;margin-bottom:12px"><h2>Historical report baseline · July 2025–December 2026</h2></div>
-<div class="osc-service-grid" id="serviceBaseline" aria-live="polite"></div>
+<div aria-live="polite" class="osc-service-grid" id="serviceBaseline"></div>
 <div class="section-header" style="padding:18px 0 12px;margin-top:12px"><h2>Selected period · Service rows</h2></div>
-<div class="osc-service-grid" id="servicePeriodMetrics" aria-live="polite"></div>
+<div aria-live="polite" class="osc-service-grid" id="servicePeriodMetrics"></div>
 </div></section>
 <section class="section" id="serviceTrendPanel"><div class="section-header"><h2>Monthly / daily service volume</h2><span class="small muted">Submissions and completions use different dates</span></div>
-<div class="table-wrap"><table class="osc-service-table"><thead><tr><th>Period</th><th>Submitted services</th><th>Completed services</th></tr></thead><tbody id="serviceTrendRows"><tr><td colspan="3" class="empty">Loading…</td></tr></tbody></table></div></section>
+<div class="table-wrap"><table class="osc-service-table"><thead><tr><th>Period</th><th>Submitted services</th><th>Completed services</th></tr></thead><tbody id="serviceTrendRows"><tr><td class="empty" colspan="3">Loading…</td></tr></tbody></table></div></section>
 <div class="two">
-<section class="section"><div class="section-header"><h2>Service rows by staff</h2><select class="select" id="serviceGroupScope" aria-label="Service grouping range" style="width:auto"><option value="period">Selected period</option><option value="all">Historical report · All dates</option></select></div>
+<section class="section"><div class="section-header"><h2>Service rows by staff</h2><select aria-label="Service grouping range" class="select" id="serviceGroupScope" style="width:auto"><option value="period">Selected period</option><option value="all">Historical report · All dates</option></select></div>
 <div class="table-wrap"><table><thead><tr><th>Assigned to</th><th>In scope</th><th>Completed</th></tr></thead><tbody id="serviceStaffRows"></tbody></table></div></section>
 <section class="section"><div class="section-header"><h2>Service rows by office</h2></div><div class="table-wrap"><table><thead><tr><th>Office</th><th>In scope</th><th>Completed</th></tr></thead><tbody id="serviceOfficeRows"></tbody></table></div></section>
 </div>
@@ -69,13 +69,10 @@
 <div class="two"><section class="section"><div class="section-header"><h2>Completed by employee</h2></div><div class="table-wrap"><table><thead><tr><th>Staff</th><th>Tasks done</th><th>Avg. processing time</th></tr></thead><tbody id="staffRows"></tbody></table></div></section>
 <section class="section"><div class="section-header"><h2>Completed by requesting office</h2></div><div class="table-wrap"><table><thead><tr><th>Office</th><th>Completed requests</th></tr></thead><tbody id="officeRows"></tbody></table></div></section></div>
 <div class="two"><section class="section"><div class="section-header"><h2 id="trendTitle">Monthly requests</h2></div><div class="section-body" id="dailyBars"></div></section><section class="section"><div class="section-header"><h2>Request types</h2></div><div class="section-body" id="typeBars"></div></section></div>
-
-<section class="section" id="adminAuthSection"><div class="section-header"><h2>Administrator access</h2><span class="pill" id="adminAuthState">Staff session</span></div><div class="section-body"><p class="small muted">Use an authorized Supabase OSC administrator account to change form availability. Staff members can archive and restore requests without administrator access.</p><form id="adminLogin" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input class="input" type="email" id="adminEmail" autocomplete="username" placeholder="Admin email" aria-label="Admin email" required style="width:240px"><input class="input" type="password" id="adminPassword" autocomplete="current-password" placeholder="Password" aria-label="Admin password" required style="width:190px"><button type="submit" class="btn primary">Sign in as administrator</button></form><button type="button" class="btn" id="adminSignOut" hidden>Exit admin session</button><p class="small muted" id="adminLoginHint"></p></div></section>
-<section class="section" aria-labelledby="formControlTitle" id="formSection"><div class="section-header"><h2 id="formControlTitle">Request Form availability</h2><span class="pill" id="formControlStatus">Checking…</span></div><div class="osc-form-config"><div class="control-row"><label class="small" style="font-weight:700" for="formEnabled">Accept new requests</label><input type="checkbox" id="formEnabled" disabled><button class="btn primary" id="saveForm" disabled>Save form availability</button></div><label class="small" for="closedMessage" style="font-weight:700">Message shown when closed</label><textarea class="textarea" id="closedMessage" rows="3" disabled></textarea><p class="osc-hint" id="formControlMessage">This setting is restricted to authenticated OSC administrators. Supabase's emergency submission switch must also be enabled.</p></div></section>
 </main>
-<footer class="wrap v2footer">OSC Workspace · v2.0.16 · Panpacific University</footer>
-<div class="float no-print"><div class="flyout" id="toolsFlyout" hidden><a href="post-sdg-desk.html">SDG Tagging</a><a href="import-posts.html">Monthly Import</a><a href="post-database.html">Facebook Post Database</a><a href="sdg.html">Request SDG Explorer</a></div><button id="toolsFab" class="floatbutton" aria-expanded="false" aria-controls="toolsFlyout">Other tools +</button></div>
+<footer class="wrap v2footer">OSC Workspace · v2.0.17 · Panpacific University</footer>
+<div class="float no-print"><div class="flyout" hidden="" id="toolsFlyout"><a href="post-sdg-desk.html">SDG Tagging</a><a href="import-posts.html">Monthly Import</a><a href="post-database.html">Facebook Post Database</a><a href="sdg.html">Request SDG Explorer</a></div><button aria-controls="toolsFlyout" aria-expanded="false" class="floatbutton" id="toolsFab">Other tools +</button></div>
 <div class="login-wrap" id="v2authOverlay"><div class="login-card"><h1>Opening workspace</h1><p class="muted small">Connecting…</p></div></div>
-<script type="module" src="stats-v2.js?v=2.0.12"></script>
-<script type="module" src="service-stats-v216.js?v=2.0.16"></script>
+<script src="stats-v2.js?v=2.0.17" type="module"></script>
+<script src="service-stats-v216.js?v=2.0.16" type="module"></script>
 </body></html>

@@ -1,0 +1,23 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#214d82"><title>OSC Scanner | Panpacific University</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet"><link rel="stylesheet" href="v2.css?v=2.0.12"><link rel="stylesheet" href="workspace-v217.css?v=2.0.17"><link rel="stylesheet" href="scanner-v217.css?v=2.0.17"><script defer src="v2-config.js"></script></head><body>
+<header><div class="wrap mast"><a href="index.html" class="brand"><span class="logo">OSC</span>Panpacific University</a><nav class="nav"><a href="index.html">Requests</a><a href="statistics.html">Statistics</a><a href="archived.html">Archived</a><a class="active" href="scanner.html">Scanner</a></nav></div></header>
+<main class="wrap layout osc-scanner" data-v2-app hidden>
+<div class="pagehead"><div><p class="osc-eyebrow">OSC WORKSPACE / PROJECT TRACKING</p><h1>Request Scanner</h1><p class="small muted">Scan a request QR code or enter its RID. Staff choose a checkpoint before anything is recorded.</p></div><a class="btn" href="index.html">All requests</a></div>
+<div class="osc-scanner-grid"><div>
+ <section class="section"><div class="section-header"><h2>Scan or look up</h2><span class="pill" id="scanCameraStatus">Camera stopped</span></div><div class="section-body">
+  <div class="osc-camera-box" id="scanCameraBox"><video id="scanVideo" autoplay muted playsinline></video><div class="osc-scan-reticle" aria-hidden="true"></div><span class="osc-camera-hint">Point the camera toward a request QR code.</span></div>
+  <div class="osc-scan-buttons"><button type="button" class="btn primary" id="startCamera">Start camera</button><button type="button" class="btn" id="stopCamera" disabled>Stop camera</button></div>
+  <p class="small muted" id="cameraHelp">Camera scanning requires HTTPS and a browser that supports QR detection. You can always enter a Request ID manually.</p>
+  <form id="lookupForm" class="osc-manual-lookup"><label class="small" for="lookupRID">Request ID / QR content</label><div><input class="input" id="lookupRID" placeholder="RID0483" aria-label="Tracking number" required><button class="btn primary" type="submit">Find request</button></div></form>
+  <p class="osc-scan-feedback small" id="scanFeedback" role="status" aria-live="polite"></p>
+ </div></section>
+ <section class="section" id="scanResultSection" hidden><div class="section-header"><h2>Matched request</h2><span class="pill" id="matchedStatus">—</span></div><div class="section-body"><strong class="osc-matched-title" id="matchedTitle">—</strong><p class="small muted" id="matchedDetails"></p><a class="small" id="matchedLink" href="index.html">Open request details ↗</a>
+ <div class="osc-step-actions"><label class="small" for="scannerAssignee">Responsible staff</label><select id="scannerAssignee" class="select"><option value="">Select staff…</option></select>
+ <button type="button" class="btn" data-scan-stage="receive">1 · Mark Received</button>
+ <button type="button" class="btn" data-scan-stage="in_progress">2 · Start Production</button>
+ <button type="button" class="btn" data-scan-stage="deliverables_ready">3 · Deliverables Prepared</button>
+ <button type="button" class="btn primary" data-scan-stage="complete">4 · Complete &amp; Close</button>
+ </div><p class="small muted">A production scan is a checkpoint only. It does not send deliverables emails. Completing a request uses the existing OSC closure workflow.</p>
+ </div></section>
+</div><section class="section"><div class="section-header"><h2>Live workflow timeline</h2><button id="refreshScannerTimeline" class="btn mini" type="button" disabled>↻ Refresh</button></div><div class="section-body" id="scanTimeline"><div class="empty">Find or scan a request to view its milestones.</div></div></section></div>
+</main><footer class="wrap v2footer">OSC Workspace · Scanner v2.0.17 · Panpacific University</footer><div class="login-wrap" id="v2authOverlay"><div class="login-card"><h1>Opening scanner</h1><p class="muted small">Connecting…</p></div></div><script type="module" src="scanner-v217.js?v=2.0.17"></script></body></html>
