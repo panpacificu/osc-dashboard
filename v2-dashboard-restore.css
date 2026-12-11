@@ -1,0 +1,22 @@
+/* v2.0.5: Restore v1.7 desktop/mobile dashboard look without changing other v2 pages. */
+header.oh-top{background:transparent;border:0;position:static;top:auto;z-index:auto;min-height:0}
+.oh-shell main{display:block}.oh-shell main[hidden]{display:none!important}
+.oh-shell .oh-hero{margin-bottom:0}.oh-head-extras{display:flex;align-items:center;gap:12px}
+.oh-text-link{font-size:11px;font-weight:750;color:#345f96;background:transparent;border:0;padding:6px;cursor:pointer}
+.oh-text-link:hover{text-decoration:underline}.oh-text-link[hidden]{display:none!important}
+.oh-panel[hidden],.oh-notice[hidden]{display:none!important}
+.oh-attention{padding:0;gap:0;max-height:510px;overflow-y:auto;overscroll-behavior:contain}
+.oh-attention-item{min-height:58px;padding:9px 20px;grid-template-columns:125px minmax(0,1fr) 148px 165px 16px}
+.oh-priority-main .oh-priority-title{font-size:12px}
+.oh-panel{overflow:hidden}.oh-table td{vertical-align:middle}.oh-table .oh-id{white-space:nowrap}
+.oh-legacy-note{font-size:10px;color:#889ab1;display:block;margin-top:4px}
+.oh-footer{margin-bottom:70px}
+/* Make status badges and filtering controls match 1.7 exactly. */
+.oh-tag{white-space:nowrap}.oh-head-extras .oh-tag{background:#fff0f0;color:#a84343}
+.oh-attention-item .oh-priority-status{max-width:140px;overflow:hidden;text-overflow:ellipsis}
+.oh-priority-owner{max-width:165px}
+/* Keep the top alert dismissible and unobtrusive. */
+.oh-notice{min-height:39px}
+@media(max-width:880px){.oh-attention{overflow:visible;max-height:none}.oh-attention-item{min-height:0;grid-template-columns:minmax(0,1fr) auto;gap:5px 8px;padding:11px 14px}.oh-priority-owner{max-width:46vw}}
+@media(max-width:690px){.oh-shell{width:calc(100% - 26px)}.oh-footer{margin-bottom:100px}.oh-head-extras{gap:4px}.oh-text-link{font-size:10px}.oh-panel-header{gap:7px}}
+.oh-brand .oh-logo{display:grid;place-items:center;color:#fff}

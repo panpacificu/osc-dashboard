@@ -114,7 +114,8 @@ function oscV2SyncMailOutbox(){
 
 /** Mail queue must still run if the Google Sheet or sheet mirror is temporarily unavailable. */
 function oscV2ScheduledSync(){
- const steps=[['intake',oscV2ImportBatch],['sheet mirror',oscV2SyncOutbox],['MailApp email',oscV2SyncMailOutbox]];
+ // Process requester emails FIRST; intake/sheet mirroring may be slow on large sheets.
+ const steps=[['MailApp email',oscV2SyncMailOutbox],['intake',oscV2ImportBatch],['sheet mirror',oscV2SyncOutbox]];
  const errors=[];
  for(const step of steps){try{step[1]();}catch(e){errors.push(step[0]+': '+String(e));Logger.log('OSC v2 sync error ['+step[0]+']: '+e);}}
  if(errors.length)throw new Error('OSC v2 sync: '+errors.join(' | '));
@@ -123,6 +124,12 @@ function oscV2ScheduledSync(){
 /** Creates ONE one-minute trigger. Does not modify existing triggers. */
 function oscV2InstallSchedule(){oscV2Config_();const existing=ScriptApp.getProjectTriggers().filter(t=>t.getHandlerFunction()==='oscV2ScheduledSync');if(existing.length){Logger.log('Already scheduled');return;}
  ScriptApp.newTrigger('oscV2ScheduledSync').timeBased().everyMinutes(1).create();Logger.log('OSC v2 one-minute sync installed.');}
+/** Safe diagnostics: read the trigger configuration without claiming or sending emails. */
+function oscV2CheckAutomaticSchedule(){
+ const triggers=ScriptApp.getProjectTriggers().filter(t=>t.getHandlerFunction()==='oscV2ScheduledSync');
+ const info={installed:triggers.length>0,triggerCount:triggers.length,handler:'oscV2ScheduledSync',interval:'about every 1 minute'};
+ Logger.log(JSON.stringify(info));return info;
+}
 /** Emergency stop, leaves existing Dashboard/Form/Tracker triggers untouched. */
 function oscV2StopSchedule(){ScriptApp.getProjectTriggers().filter(t=>t.getHandlerFunction()==='oscV2ScheduledSync').forEach(t=>ScriptApp.deleteTrigger(t));}
 /** Do not reset the cursor unless performing a controlled replay (ingestion ignores existing RIDs). */

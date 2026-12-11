@@ -1,4 +1,4 @@
-/** OSC v2.0.4: Supabase-first API; mail queued for Google Apps Script MailApp; Google Chat feedback notifications.
+/** OSC v2.0.6: Supabase-first API; mail queued for Google Apps Script MailApp; Google Chat feedback notifications.
  * Deploy with verify_jwt=false; ALL privileged routes enforce auth here. Never expose SECRET/BRIDGE values.
  */
 import { createClient } from 'npm:@supabase/supabase-js@2';
@@ -44,13 +44,50 @@ async function staff(req:Request){const jwt=(req.headers.get('authorization')||'
 async function readBody(req:Request):Promise<Obj>{if(req.method==='GET')return Object.fromEntries(new URL(req.url).searchParams.entries());const parsed=await req.json().catch(()=>({}));if(!parsed||Array.isArray(parsed)||typeof parsed!=='object')throw new Error('Invalid JSON payload.');return parsed as Obj;}
 // Deliverable messages and review notifications use the existing private OSC Google Chat webhook.
 // A Chat outage must never roll back a recorded requester decision.
-async function chat(message:string):Promise<boolean>{
+async function chat(message:string|Obj):Promise<boolean>{
  if(!CHAT_WEBHOOK){console.warn('OSC Chat notification skipped: OSC_CHAT_WEBHOOK_URL is not configured');return false;}
  try{
-  const response=await fetch(CHAT_WEBHOOK,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({text:message})});
+  const payload=typeof message==='string'?{text:message}:message;
+  const response=await fetch(CHAT_WEBHOOK,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(payload)});
   if(!response.ok){console.error('OSC Chat notification failed: HTTP '+response.status);return false;}
   return true;
  }catch(e){console.error('OSC Chat notification error',String(e));return false;}
+}
+/** Restore the original Dashboard.gs Google Chat cardsV2 request-received layout.
+ * Chat is sent when the receipt is recorded; mail remains queued for MailApp.
+ * Never announce an email as sent merely because it has been queued.
+ */
+function requestReceivedCard(row:Obj,assignee:string):Obj{
+ const orig:Obj = row.original_values && typeof row.original_values==='object' && !Array.isArray(row.original_values)
+   ? row.original_values as Obj : {};
+ const value=(v:unknown,max=1200)=>plain(v,max)||'—';
+ const rid=value(row.rid,48);
+ const title=value(row.title,240);
+ const requester=plain(row.requester_name,260) ||
+   [plain(orig['First Name'],120),plain(orig['Last Name'],120)].filter(Boolean).join(' ') || '—';
+ const requestedOutputs=orig['Request'] || orig['Requested Output(s)'] || orig['Requested Outputs'] || '—';
+ const due=day(row.date_needed);
+ const dueText=due?new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'Asia/Manila'})
+   .format(new Date(due+'T12:00:00+08:00')):'—';
+ const fields:[string,string,boolean?][]=[
+  ['Requester',value(requester,260)],
+  ['Requesting Office',value(row.office,260)],
+  ['Request Type',value(row.request_type,200)],
+  ['Requested Output(s)',value(requestedOutputs,1500),true],
+  ['Date Needed',dueText],
+  ['Assigned Staff',value(assignee,140)]
+ ];
+ const widgets:Obj[]=fields.map(([label,text,wrap])=>({decoratedText:{topLabel:label,text:esc(text),wrapText:!!wrap}}));
+ const sections:Obj[]=[{header:'New Request Summary',widgets}];
+ if(FRONTEND.startsWith('https://'))sections.push({widgets:[{buttonList:{buttons:[{
+  text:'OPEN OSC DASHBOARD',onClick:{openLink:{url:FRONTEND+'/project.html?rid='+encodeURIComponent(rid)}}
+ }]}}]});
+ return {
+  text:'Request received: '+rid+' - '+title,
+  cardsV2:[{cardId:'osc-received-'+rid.toLowerCase().replace(/[^a-z0-9_-]/g,'-'),card:{
+   header:{title:'📥 Request Received',subtitle:esc(rid+' · '+title)},sections
+  }}]
+ };
 }
 function reviewChatMessage(rid:unknown,title:unknown,assignee:unknown,decision:string,feedback:string):string{
  const revised=decision==='revision';
@@ -86,15 +123,51 @@ const stamp = (x:unknown)=>x?new Date(String(x)).getTime():0;
 const completed = (x:Obj)=>!!x.completed_at || /^(completed|closed)$/i.test(String(x.status||''));
 const active = (x:Obj)=>!completed(x)&&!x.archived;
 const over = (x:Obj)=>{const d=day(x.date_needed);return active(x)&&!!d&&new Date(d+'T23:59:59+08:00').getTime()<Date.now()};
-async function list(body:Obj){let query=db.from('osc_requests').select('rid,title,office,request_type,requester_name,assigned_to,status,review_status,date_needed,submitted_at,received_at,completed_at,archived',{count:'exact'}).order('submitted_at',{ascending:false});
- const view=plain(body.view,30),q=plain(body.q,120),page=Math.max(1,Math.min(10000,Number(body.page)||1)),size=30;
- if(view==='completed')query=query.not('completed_at','is',null); else if(view==='open')query=query.is('completed_at',null).eq('archived',false); else if(view==='unassigned')query=query.is('completed_at',null).eq('archived',false).eq('assigned_to',''); else if(view==='archived')query=query.eq('archived',true); else query=query.eq('archived',false);
- if(q)query=query.or(`rid.ilike.%${q.replace(/[,()%]/g,'')}%,title.ilike.%${q.replace(/[,()%]/g,'')}%,office.ilike.%${q.replace(/[,()%]/g,'')}%`);
- const {data,count,error}=await query.range((page-1)*size,page*size-1);if(error)throw error;
- const summaryRows=await many('rid,status,review_status,assigned_to,completed_at,archived,date_needed,title,office,submitted_at,request_type,received_at');
- const todo=summaryRows.filter(active).sort((a,b)=>{const score=(r:Obj)=> (!r.assigned_to?3:0)+(over(r)?4:0)+(r.review_status==='revision_requested'?2:0)+(r.review_status==='approved'?2:0);return score(b)-score(a)||stamp(a.date_needed)-stamp(b.date_needed);});
- return {items:data||[],total:count||0,page,pages:Math.max(1,Math.ceil((count||0)/size)),priority:todo.slice(0,7),summary:{total:summaryRows.length,completed:summaryRows.filter(completed).length,open:summaryRows.filter(active).length,unassigned:summaryRows.filter(x=>active(x)&&!x.assigned_to).length,overdue:summaryRows.filter(over).length,awaiting:summaryRows.filter(x=>active(x)&&x.review_status==='awaiting_review').length,approved:summaryRows.filter(x=>active(x)&&x.review_status==='approved').length,revision:summaryRows.filter(x=>active(x)&&x.review_status==='revision_requested').length}};
+// In this dashboard, priority means intake work — NOT overdue assigned projects.
+// Historical imports might have assigned staff and "Ongoing" status but no verified
+// Received At. We preserve their ongoing classification without fabricating a time.
+const legacyOngoing = (r:Obj) => {
+ if (r.received_at || !plain(r.assigned_to,140)) return false;
+ const s=plain(r.status,100).toLowerCase();
+ const hasProgress=!!s && !/^(pending|new|submitted|open|unassigned|not received|awaiting receipt)$/.test(s);
+ return hasProgress || (!!r.review_status && r.review_status!=='not_sent');
+};
+const needsIntake = (r:Obj) => active(r) && (!plain(r.assigned_to,140) || (!r.received_at && !legacyOngoing(r)));
+const ongoingRequest = (r:Obj) => active(r) && !needsIntake(r);
+async function list(body:Obj){
+ const view=plain(body.view,30)||'ongoing',q=plain(body.q,120).toLowerCase();
+ const filterStatus=plain(body.status,100).toLowerCase(),filterStaff=plain(body.assigned,150).toLowerCase();
+ const page=Math.max(1,Math.min(10000,Number(body.page)||1)),size=30;
+ // ONE Supabase dataset is sufficient for counts, priority list and paginated view.
+ // Unlike the former query, status-only Completed legacy rows are classified correctly.
+ const rows=await many('rid,status,review_status,assigned_to,completed_at,archived,date_needed,title,office,submitted_at,request_type,received_at,requester_name');
+ const activeRows=rows.filter(active),pendingRows=activeRows.filter(needsIntake),ongoingRows=activeRows.filter(ongoingRequest);
+ const prioritized=[...pendingRows].sort((a,b)=>{
+  const priority=(x:Obj)=>!plain(x.assigned_to,140)?0:1;
+  return priority(a)-priority(b) || stamp(b.submitted_at)-stamp(a.submitted_at);
+ });
+ let selected:Obj[];
+ if(view==='ongoing'||view==='open')selected=ongoingRows;
+ else if(view==='pending'||view==='unassigned')selected=view==='unassigned'?pendingRows.filter(r=>!plain(r.assigned_to,140)):pendingRows;
+ else if(view==='overdue')selected=activeRows.filter(over);
+ else if(view==='completed')selected=rows.filter(r=>completed(r)&&!r.archived);
+ else if(view==='archived')selected=rows.filter(r=>!!r.archived);
+ else selected=rows.filter(r=>!r.archived);
+ if(q)selected=selected.filter(r=>[r.rid,r.title,r.office,r.requester_name,r.assigned_to].some(v=>String(v||'').toLowerCase().includes(q)));
+ if(filterStatus)selected=selected.filter(r=>plain(r.status,100).toLowerCase()===filterStatus);
+ if(filterStaff)selected=selected.filter(r=>filterStaff==='unassigned'?!plain(r.assigned_to,140):plain(r.assigned_to,140).toLowerCase()===filterStaff);
+ const total=selected.length,pages=Math.max(1,Math.ceil(total/size));
+ const safePage=Math.min(page,pages),items=selected.slice((safePage-1)*size,safePage*size);
+ return {items,total,page:safePage,pages,priority:prioritized.slice(0,7),priorityTotal:prioritized.length,
+  summary:{total:rows.length,completed:rows.filter(completed).length,open:activeRows.length,ongoing:ongoingRows.length,pending:pendingRows.length,
+   unassigned:activeRows.filter(r=>!plain(r.assigned_to,140)).length,
+   unreceived:pendingRows.filter(r=>!!plain(r.assigned_to,140)).length,
+   overdue:activeRows.filter(over).length,
+   awaiting:activeRows.filter(r=>r.review_status==='awaiting_review').length,
+   approved:activeRows.filter(r=>r.review_status==='approved').length,
+   revision:activeRows.filter(r=>r.review_status==='revision_requested').length}};
 }
+
 function philippineMonth(x:unknown){if(!x)return '';const d=new Date(String(x));if(isNaN(d.getTime()))return '';const parts=new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Manila',year:'numeric',month:'2-digit'}).formatToParts(d);return parts.find(x=>x.type==='year')?.value+'-'+parts.find(x=>x.type==='month')?.value;}
 function inMonth(x:unknown,month:string){return philippineMonth(x)===month;}
 function philippineDay(x:unknown){if(!x)return '';const d=new Date(String(x));if(isNaN(d.getTime()))return '';const parts=new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Manila',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(d);return [parts.find(x=>x.type==='year')?.value,parts.find(x=>x.type==='month')?.value,parts.find(x=>x.type==='day')?.value].join('-');}
@@ -150,7 +223,7 @@ async function handleStaff(action:string,b:Obj,account:Obj){const actor=String(a
   });
   if(error)throw new Error('Could not receive request: '+error.message);
   if(receipt?.already_received)throw new Error('Another staff member has already received this request. Refresh the page.');
-  await chat(`📥 *OSC Request Received*\n*Request:* ${plain(row.rid,40)} — ${plain(row.title,160)}\n*Assigned:* ${assignee}\n*Receipt email:* Queued via Google Apps Script`);
+  await chat(requestReceivedCard(row,assignee));
   return {request:await requireReq(rid),receipt_email_queued:receipt?.mail_queued===true};
  }
  if(action==='update'){
